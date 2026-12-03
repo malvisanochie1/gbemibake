@@ -23,7 +23,7 @@ export function ParfaitShowcase() {
             title={
               <>
                 Indulge in layers{' '}
-                <span className="font-script font-bold tracking-normal text-berry-500">
+                <span className="font-script font-bold tracking-normal whitespace-nowrap text-berry-500">
                   of goodness!
                 </span>
               </>

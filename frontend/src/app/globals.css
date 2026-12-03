@@ -167,6 +167,147 @@
   animation: marquee 38s linear infinite;
 }
 
+/* Hero entrances: each piece waits for --enter-delay, then settles in once. */
+.hero-rise,
+.hero-bloom,
+.hero-slide-left,
+.hero-slide-right,
+.hero-stamp {
+  animation-duration: 1s;
+  animation-timing-function: var(--ease-silk);
+  animation-delay: var(--enter-delay, 0s);
+  animation-fill-mode: both;
+}
+
+.hero-rise {
+  animation-name: hero-rise;
+}
+
+.hero-bloom {
+  animation-name: hero-bloom;
+  animation-duration: 1.3s;
+}
+
+.hero-slide-left {
+  animation-name: hero-slide-left;
+  animation-duration: 1.2s;
+}
+
+.hero-slide-right {
+  animation-name: hero-slide-right;
+  animation-duration: 1.2s;
+}
+
+.hero-stamp {
+  animation-name: hero-stamp;
+  animation-duration: 1.1s;
+}
+
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 32px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes hero-bloom {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes hero-slide-left {
+  from {
+    opacity: 0;
+    transform: translate3d(-60px, 0, 0) rotate(-14deg);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-7deg);
+  }
+}
+
+@keyframes hero-slide-right {
+  from {
+    opacity: 0;
+    transform: translate3d(60px, 0, 0) rotate(14deg);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes hero-stamp {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-40deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Scroll reveal, switched on by the Reveal component. */
+.reveal {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+  transition:
+    opacity 0.8s var(--ease-silk) var(--reveal-delay, 0s),
+    transform 0.8s var(--ease-silk) var(--reveal-delay, 0s);
+}
+
+.reveal[data-shown='true'] {
+  opacity: 1;
+  transform: none;
+}
+
+@media (scripting: none) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Mobile menu: always mounted, faded and slid with CSS. */
+.mobile-menu {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.5s var(--ease-silk),
+    visibility 0s linear 0.5s;
+}
+
+.mobile-menu[data-open='true'] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.5s var(--ease-silk);
+}
+
+.mobile-menu__link {
+  opacity: 0;
+  transform: translate3d(0, 24px, 0);
+  transition:
+    opacity 0.7s var(--ease-silk),
+    transform 0.7s var(--ease-silk);
+}
+
+.mobile-menu[data-open='true'] .mobile-menu__link {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(0.08s + var(--link-index, 0) * 0.07s);
+}
+
 /* Intro curtain: CSS-only so it can never get stuck on screen. */
 .intro-curtain {
   position: fixed;
@@ -175,7 +316,7 @@
   display: grid;
   place-items: center;
   pointer-events: auto;
-  animation: intro-curtain-release 0.01s linear 4.4s forwards;
+  animation: intro-curtain-release 0.01s linear 2.3s forwards;
 }
 
 .intro-curtain__panel {
@@ -197,12 +338,12 @@
 
 .intro-curtain__panel--left {
   left: 0;
-  animation: intro-curtain-left 1.6s var(--ease-silk) 2.6s forwards;
+  animation: intro-curtain-left 1.1s var(--ease-silk) 1.2s forwards;
 }
 
 .intro-curtain__panel--right {
   right: 0;
-  animation: intro-curtain-right 1.6s var(--ease-silk) 2.6s forwards;
+  animation: intro-curtain-right 1.1s var(--ease-silk) 1.2s forwards;
 }
 
 .intro-curtain__halo {
@@ -212,7 +353,7 @@
   place-items: center;
   width: min(44vw, 15rem);
   aspect-ratio: 1;
-  animation: intro-curtain-halo-out 0.7s var(--ease-silk) 2.3s forwards;
+  animation: intro-curtain-halo-out 0.45s var(--ease-silk) 1.05s forwards;
 }
 
 .intro-curtain__ring {
@@ -229,7 +370,7 @@
   stroke-dasharray: 302;
   stroke-dashoffset: 302;
   filter: drop-shadow(0 0 6px rgb(255 217 119 / 0.7));
-  animation: intro-curtain-ring 1.5s var(--ease-silk) 0.6s forwards;
+  animation: intro-curtain-ring 0.9s var(--ease-silk) 0.2s forwards;
 }
 
 .intro-curtain__logo {
@@ -240,7 +381,7 @@
   box-shadow: 0 20px 60px rgb(31 1 4 / 0.45);
   opacity: 0;
   transform: scale(0.86);
-  animation: intro-curtain-logo 1s var(--ease-silk) 0.15s forwards;
+  animation: intro-curtain-logo 0.6s var(--ease-silk) 0.05s forwards;
 }
 
 .intro-curtain[data-skipped='true'] {
@@ -307,9 +448,38 @@
   }
 }
 
+/*
+ * Phones get the same look with less GPU work: the large glows stay still
+ * and the film grain overlay is dropped, which keeps scrolling smooth.
+ */
+@media (max-width: 1023px) {
+  .motion-aurora {
+    animation: none;
+  }
+
+  .grain::after {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .hero-rise,
+  .hero-bloom,
+  .hero-slide-left,
+  .hero-slide-right,
+  .hero-stamp {
+    animation: none;
+  }
+
+  .reveal,
+  .mobile-menu__link {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
 
   .motion-float,

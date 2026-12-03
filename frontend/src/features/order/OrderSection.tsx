@@ -29,16 +29,19 @@ export function OrderSection() {
           />
           <ol className="mt-12 space-y-4">
             {ORDER_STEPS.map((step, index) => (
-              <Reveal key={step.title} delay={index * 0.1}>
-                <li className="flex gap-5 rounded-3xl border border-cream-50/10 p-5 transition-colors duration-700 hover:border-gold-300/40 hover:bg-cream-50/[0.03] sm:p-6">
-                  <span className="grid size-12 shrink-0 place-items-center rounded-full bg-gold-300 font-display text-lg font-extrabold text-berry-950">
-                    {index + 1}
-                  </span>
-                  <div>
-                    <h3 className="font-display text-xl font-bold text-cream-50">{step.title}</h3>
-                    <p className="mt-1 text-cream-100/65">{step.body}</p>
-                  </div>
-                </li>
+              <Reveal
+                as="li"
+                key={step.title}
+                delay={index * 0.1}
+                className="flex gap-5 rounded-3xl border border-cream-50/10 p-5 transition-colors duration-700 hover:border-gold-300/40 hover:bg-cream-50/3 sm:p-6"
+              >
+                <span className="grid size-12 shrink-0 place-items-center rounded-full bg-gold-300 font-display text-lg font-extrabold text-berry-950">
+                  {index + 1}
+                </span>
+                <div>
+                  <h3 className="font-display text-xl font-bold text-cream-50">{step.title}</h3>
+                  <p className="mt-1 text-cream-100/65">{step.body}</p>
+                </div>
               </Reveal>
             ))}
           </ol>

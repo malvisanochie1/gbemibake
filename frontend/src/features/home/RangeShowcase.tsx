@@ -66,7 +66,7 @@ function RangeTile({ category }: { category: RangeCategory }) {
           )}
         />
         <div className="flex items-end justify-between gap-2">
-          <h3 className="font-display text-2xl font-extrabold tracking-[-0.03em] sm:text-4xl">
+          <h3 className="font-display text-2xl font-extrabold tracking-[-0.03em] whitespace-nowrap sm:text-4xl">
             {category.name}
           </h3>
           <ArrowUpRight className="size-6 shrink-0 transition-transform duration-700 ease-(--ease-silk) group-hover:translate-x-1 group-hover:-translate-y-1" />

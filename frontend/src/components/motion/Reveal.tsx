@@ -1,34 +1,55 @@
 'use client';
 
-import { motion, useReducedMotion } from 'motion/react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+
+import { cn } from '@/lib/utils/format';
+
+type RevealTag = 'div' | 'li' | 'article';
 
 interface RevealProps {
   children: ReactNode;
+  as?: RevealTag;
   delay?: number;
   className?: string;
-  y?: number;
 }
 
-const SILK = [0.22, 1, 0.36, 1] as const;
+/**
+ * Rises into place once, just before it reaches the screen, so fast scrolling
+ * never lands on an empty section. The motion itself is CSS (see .reveal in
+ * globals.css); this component only flips a data attribute.
+ */
+export function Reveal({ children, as: Tag = 'div', delay = 0, className }: RevealProps) {
+  const elementRef = useRef<HTMLElement | null>(null);
+  const [isShown, setIsShown] = useState(false);
 
-/** Rises gently out of a soft blur as it enters the viewport, once. */
-export function Reveal({ children, delay = 0, className, y = 36 }: RevealProps) {
-  const shouldReduceMotion = useReducedMotion();
+  useEffect(() => {
+    const element = elementRef.current;
+    if (!element) return;
 
-  if (shouldReduceMotion) {
-    return <div className={className}>{children}</div>;
-  }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        setIsShown(true);
+        observer.disconnect();
+      },
+      { rootMargin: '0px 0px 15% 0px' },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const style = { '--reveal-delay': `${Math.min(delay, 0.3)}s` } as CSSProperties;
 
   return (
-    <motion.div
-      className={className}
-      initial={{ opacity: 0, y, filter: 'blur(10px)' }}
-      whileInView={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-      viewport={{ once: true, margin: '0px 0px -12% 0px' }}
-      transition={{ duration: 1.1, delay, ease: SILK }}
+    <Tag
+      ref={(node: HTMLElement | null) => {
+        elementRef.current = node;
+      }}
+      data-shown={isShown}
+      style={style}
+      className={cn('reveal', className)}
     >
       {children}
-    </motion.div>
+    </Tag>
   );
 }
