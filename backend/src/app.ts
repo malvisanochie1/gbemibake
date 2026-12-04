@@ -1,6 +1,5 @@
 import cors from 'cors';
 import express from 'express';
-import helmet from 'helmet';
 
 import { adminRouter } from './features/admin/admin.routes.js';
 import { catalogRouter } from './features/catalog/catalog.routes.js';
@@ -11,6 +10,7 @@ import { voiceCallRouter } from './features/voice-call/voice-call.routes.js';
 import { voiceNotesRouter } from './features/voice-notes/voice-notes.routes.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { isTrustedOrigin } from './middleware/same-origin.js';
+import { securityHeaders } from './middleware/security-headers.js';
 
 export function createApp() {
   const app = express();
@@ -18,13 +18,7 @@ export function createApp() {
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
-  app.use(
-    helmet({
-      contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
-      crossOriginResourcePolicy: { policy: 'cross-origin' },
-      strictTransportSecurity: { maxAge: 63_072_000, includeSubDomains: true, preload: true },
-    }),
-  );
+  app.use(securityHeaders);
 
   // Public routes are called straight from the website; the admin area goes
   // through the website's own domain, so it never needs CORS.
