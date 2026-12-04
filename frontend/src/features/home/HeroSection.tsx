@@ -1,14 +1,12 @@
-import { ArrowDownRight, Sparkle } from 'lucide-react';
+import { ArrowDownRight, ShoppingBag, Sparkle } from 'lucide-react';
 import Image from 'next/image';
 import type { CSSProperties } from 'react';
 
-import { WhatsAppIcon } from '@/components/shared/WhatsAppIcon';
 import { ButtonLink } from '@/components/ui/ButtonLink';
 import { PROMO } from '@/config/site';
 import { PARFAITS } from '@/content/products';
 import { PromoStamp } from '@/features/promo/PromoStamp';
 import { formatNaira } from '@/lib/utils/format';
-import { buildWhatsAppLink } from '@/lib/utils/whatsapp';
 
 const PARFAIT_LINE = 'Indulge in layers of goodness.';
 
@@ -64,13 +62,8 @@ export function HeroSection() {
             style={stagger(1.66)}
             className="hero-rise mt-8 flex flex-wrap items-center gap-3 sm:mt-9"
           >
-            <ButtonLink
-              href={buildWhatsAppLink()}
-              target="_blank"
-              rel="noopener noreferrer"
-              icon={<WhatsAppIcon className="relative size-5" />}
-            >
-              Order on WhatsApp
+            <ButtonLink href="/order" icon={<ShoppingBag className="relative size-5" />}>
+              Build your order
             </ButtonLink>
             <ButtonLink
               href="#parfaits"

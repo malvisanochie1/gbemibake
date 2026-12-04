@@ -1,0 +1,5 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run db:migrate",
+  "crons": [{ "path": "/api/internal/cleanup", "schedule": "30 3 * * *" }]
+}

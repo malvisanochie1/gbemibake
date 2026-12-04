@@ -1,0 +1,232 @@
+import request from 'supertest';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { env } from '../src/config/env.js';
+import {
+  ADMIN_PASSWORD,
+  app,
+  fakeWebmAudio,
+  futureDate,
+  orderPayload,
+  postOrder,
+  resetDatabase,
+  signInAdmin,
+  SITE_ORIGIN,
+} from './helpers.js';
+
+beforeEach(resetDatabase);
+
+describe('admin sign-in', () => {
+  it('refuses a wrong password and protects every admin route', async () => {
+    const wrong = await request(app)
+      .post('/api/admin/session')
+      .set('Origin', SITE_ORIGIN)
+      .send({ password: 'guess' });
+    expect(wrong.status).toBe(401);
+
+    const anonymous = await request(app).get('/api/admin/orders').set('Origin', SITE_ORIGIN);
+    expect(anonymous.status).toBe(401);
+  });
+
+  it('sets a locked-down cookie on success', async () => {
+    const response = await request(app)
+      .post('/api/admin/session')
+      .set('Origin', SITE_ORIGIN)
+      .send({ password: ADMIN_PASSWORD });
+    expect(response.status).toBe(200);
+    const cookie = String(response.headers['set-cookie']);
+    expect(cookie).toContain('gb_admin=');
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('SameSite=Strict');
+    expect(cookie).toContain('Path=/api/admin');
+  });
+
+  it('slows down repeated guessing', async () => {
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const response = await request(app)
+        .post('/api/admin/session')
+        .set('Origin', SITE_ORIGIN)
+        .send({ password: `guess-${attempt}` });
+      statuses.push(response.status);
+    }
+    expect(statuses.at(-1)).toBe(429);
+  });
+
+  it('signs out every device at once', async () => {
+    const agent = await signInAdmin();
+    await agent.post('/api/admin/session/revoke-all').set('Origin', SITE_ORIGIN);
+    expect((await agent.get('/api/admin/orders').set('Origin', SITE_ORIGIN)).status).toBe(401);
+  });
+});
+
+describe('orders page', () => {
+  it('lists orders, opens one and moves it through the statuses', async () => {
+    const placed = await postOrder(orderPayload());
+    const agent = await signInAdmin();
+
+    const list = await agent.get('/api/admin/orders').set('Origin', SITE_ORIGIN);
+    expect(list.status).toBe(200);
+    expect(list.body.total).toBe(1);
+    const [summary] = list.body.orders;
+    expect(summary.orderNumber).toBe(placed.body.orderNumber);
+
+    const search = await agent
+      .get('/api/admin/orders')
+      .query({ search: 'ada' })
+      .set('Origin', SITE_ORIGIN);
+    expect(search.body.total).toBe(1);
+
+    const detail = await agent.get(`/api/admin/orders/${summary.id}`).set('Origin', SITE_ORIGIN);
+    expect(detail.body.noteMessage).toBe('Happy birthday, Tolu!');
+    expect(detail.body.items).toHaveLength(2);
+
+    const updated = await agent
+      .patch(`/api/admin/orders/${summary.id}/status`)
+      .set('Origin', SITE_ORIGIN)
+      .send({ status: 'baking' });
+    expect(updated.body.status).toBe('baking');
+
+    const tracked = await request(app).get(`/api/orders/track/${placed.body.trackingToken}`);
+    expect(tracked.body.status).toBe('baking');
+    expect(tracked.body.history.map((event: { status: string }) => event.status)).toEqual([
+      'received',
+      'baking',
+    ]);
+  });
+
+  it('rejects unknown statuses and page sizes that are too big', async () => {
+    await postOrder(orderPayload());
+    const agent = await signInAdmin();
+    const list = await agent.get('/api/admin/orders').set('Origin', SITE_ORIGIN);
+    const bad = await agent
+      .patch(`/api/admin/orders/${list.body.orders[0].id}/status`)
+      .set('Origin', SITE_ORIGIN)
+      .send({ status: 'stolen' });
+    expect(bad.status).toBe(400);
+
+    const huge = await agent
+      .get('/api/admin/orders')
+      .query({ pageSize: 10_000 })
+      .set('Origin', SITE_ORIGIN);
+    expect(huge.status).toBe(400);
+  });
+
+  it('saves settings and shows the next two weeks', async () => {
+    const agent = await signInAdmin();
+    const closed = futureDate(3);
+    const saved = await agent
+      .put('/api/admin/settings')
+      .set('Origin', SITE_ORIGIN)
+      .send({ dailyOrderLimit: 8, closedDates: [closed, closed] });
+    expect(saved.body.dailyOrderLimit).toBe(8);
+    expect(saved.body.closedDates).toEqual([closed]);
+
+    const overview = await agent.get('/api/admin/overview').set('Origin', SITE_ORIGIN);
+    expect(overview.body.days).toHaveLength(14);
+    expect(overview.body.days.find((day: { date: string }) => day.date === closed).isClosed).toBe(
+      true,
+    );
+  });
+
+  it('reports WhatsApp alerts as off until a key is added', async () => {
+    const agent = await signInAdmin();
+    const session = await agent.get('/api/admin/session').set('Origin', SITE_ORIGIN);
+    expect(session.body.whatsappAlerts).toBe('off');
+    env.CALLMEBOT_API_KEY = 'abc';
+    const after = await agent.get('/api/admin/session').set('Origin', SITE_ORIGIN);
+    expect(after.body.whatsappAlerts).toBe('callmebot');
+    env.CALLMEBOT_API_KEY = undefined;
+  });
+});
+
+describe('voice notes', () => {
+  function upload(audio: Buffer, seconds = 12) {
+    return request(app)
+      .post('/api/voice-notes')
+      .set('Origin', SITE_ORIGIN)
+      .set('Content-Type', 'audio/webm')
+      .set('X-Duration-Seconds', String(seconds))
+      .send(audio);
+  }
+
+  it('stores a recording, attaches it to an order and plays it back from a signed link', async () => {
+    const audio = fakeWebmAudio(4096);
+    const uploaded = await upload(audio);
+    expect(uploaded.status).toBe(201);
+    expect(uploaded.body.transcript).toBeNull();
+
+    await postOrder(orderPayload({ voiceNoteId: uploaded.body.id }));
+    const agent = await signInAdmin();
+    const list = await agent.get('/api/admin/orders').set('Origin', SITE_ORIGIN);
+    const detail = await agent
+      .get(`/api/admin/orders/${list.body.orders[0].id}`)
+      .set('Origin', SITE_ORIGIN);
+
+    const listenUrl = new URL(detail.body.voiceNoteUrl);
+    expect(listenUrl.origin).toBe('https://api.gbemibakes.test');
+
+    const full = await request(app)
+      .get(listenUrl.pathname + listenUrl.search)
+      .buffer(true);
+    expect(full.status).toBe(200);
+    expect(full.headers['content-type']).toBe('audio/webm');
+    expect(Number(full.headers['content-length'])).toBe(4096);
+
+    const partial = await request(app)
+      .get(listenUrl.pathname + listenUrl.search)
+      .set('Range', 'bytes=0-99');
+    expect(partial.status).toBe(206);
+    expect(partial.headers['content-range']).toBe('bytes 0-99/4096');
+  });
+
+  it('refuses tampered links and non-audio files', async () => {
+    const uploaded = await upload(fakeWebmAudio());
+    const forged = await request(app).get(
+      `/api/voice-notes/${uploaded.body.id}/audio?expires=9999999999&signature=forged`,
+    );
+    expect(forged.status).toBe(404);
+
+    const html = await upload(Buffer.from('<html><script>alert(1)</script></html>'.repeat(10)));
+    expect(html.status).toBe(400);
+
+    const tooLong = await upload(fakeWebmAudio(), 600);
+    expect(tooLong.status).toBe(400);
+  });
+
+  it('will not let one voice note be attached to two orders', async () => {
+    const uploaded = await upload(fakeWebmAudio());
+    expect((await postOrder(orderPayload({ voiceNoteId: uploaded.body.id }))).status).toBe(201);
+    const second = await postOrder(
+      orderPayload({
+        voiceNoteId: uploaded.body.id,
+        customer: { name: 'Bisi', phone: '08077776666' },
+      }),
+    );
+    expect(second.body.error.code).toBe('invalid_voice_note');
+  });
+});
+
+describe('voice call and housekeeping', () => {
+  it('reports the voice assistant as off without an OpenAI key', async () => {
+    const response = await request(app).post('/api/voice-call/session').set('Origin', SITE_ORIGIN);
+    expect(response.status).toBe(503);
+    expect(response.body.error.code).toBe('voice_call_off');
+  });
+
+  it('runs cleanup only for the scheduler', async () => {
+    expect((await request(app).get('/api/internal/cleanup')).status).toBe(404);
+    const response = await request(app)
+      .get('/api/internal/cleanup')
+      .set('Authorization', 'Bearer test-cron-secret');
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveProperty('voiceNotesDeleted');
+  });
+
+  it('reports health and sends security headers', async () => {
+    const response = await request(app).get('/api/health');
+    expect(response.status).toBe(200);
+    expect(response.headers['strict-transport-security']).toContain('max-age=63072000');
+    expect(response.headers['x-powered-by']).toBeUndefined();
+  });
+});

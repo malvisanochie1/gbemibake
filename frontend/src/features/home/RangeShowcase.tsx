@@ -1,11 +1,11 @@
 import { ArrowUpRight, Sparkle } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 
 import { Reveal } from '@/components/motion/Reveal';
 import { SectionHeading } from '@/components/ui/SectionHeading';
 import { RANGE, type RangeCategory } from '@/content/products';
 import { cn } from '@/lib/utils/format';
-import { buildWhatsAppLink } from '@/lib/utils/whatsapp';
 
 /** Bento layout: wide photo tiles on the outside, typographic tiles where no photo exists. */
 const TILE_LAYOUT: Record<string, string> = {
@@ -42,17 +42,13 @@ export function RangeShowcase() {
 }
 
 function RangeTile({ category }: { category: RangeCategory }) {
-  const href = buildWhatsAppLink(
-    `Hello GbemiBakes, I'd like to order ${category.name.replace('…', '')}.`,
-  );
+  const href = `/order?treat=${category.slug}`;
 
   if (!category.image) {
     const isPies = category.slug === 'pies';
     return (
-      <a
+      <Link
         href={href}
-        target="_blank"
-        rel="noopener noreferrer"
         className={cn(
           'group relative flex h-full flex-col justify-between overflow-hidden rounded-[1.75rem] p-5 transition-transform duration-700 ease-(--ease-silk) active:scale-[0.98] sm:p-6',
           isPies ? 'bg-gold-300 text-berry-950' : 'bg-berry-500 text-cream-50',
@@ -71,15 +67,13 @@ function RangeTile({ category }: { category: RangeCategory }) {
           </h3>
           <ArrowUpRight className="size-6 shrink-0 transition-transform duration-700 ease-(--ease-silk) group-hover:translate-x-1 group-hover:-translate-y-1" />
         </div>
-      </a>
+      </Link>
     );
   }
 
   return (
-    <a
+    <Link
       href={href}
-      target="_blank"
-      rel="noopener noreferrer"
       className="group relative block h-full overflow-hidden rounded-[1.75rem] bg-berry-900 active:scale-[0.98]"
     >
       <Image
@@ -98,6 +92,6 @@ function RangeTile({ category }: { category: RangeCategory }) {
           <ArrowUpRight className="size-5" />
         </span>
       </div>
-    </a>
+    </Link>
   );
 }

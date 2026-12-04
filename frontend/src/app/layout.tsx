@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
+import { Suspense } from 'react';
 
 import { FloatingWhatsApp } from '@/components/layout/FloatingWhatsApp';
-import { IntroCurtain } from '@/components/layout/IntroCurtain';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { SITE } from '@/config/site';
@@ -46,11 +46,12 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="en-NG" className={`${jakarta.variable} ${bricolage.variable} ${dancing.variable}`}>
       <body className="min-h-dvh overflow-x-clip">
-        <IntroCurtain />
         <SiteHeader />
         <main>{children}</main>
         <SiteFooter />
-        <FloatingWhatsApp />
+        <Suspense>
+          <FloatingWhatsApp />
+        </Suspense>
       </body>
     </html>
   );

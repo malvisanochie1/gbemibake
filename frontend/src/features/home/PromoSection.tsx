@@ -1,11 +1,9 @@
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, ShoppingBag } from 'lucide-react';
 
 import { Reveal } from '@/components/motion/Reveal';
-import { WhatsAppIcon } from '@/components/shared/WhatsAppIcon';
 import { ButtonLink } from '@/components/ui/ButtonLink';
 import { PROMO } from '@/config/site';
 import { PromoCountdownTiles } from '@/features/promo/PromoCountdownTiles';
-import { buildWhatsAppLink } from '@/lib/utils/whatsapp';
 
 export function PromoSection() {
   return (
@@ -47,13 +45,11 @@ export function PromoSection() {
         >
           <PromoCountdownTiles />
           <ButtonLink
-            href={buildWhatsAppLink(`Hello GbemiBakes, I'd like to order with the ${PROMO.title}.`)}
-            target="_blank"
-            rel="noopener noreferrer"
+            href="/order"
             className="mt-8 w-full"
-            icon={<WhatsAppIcon className="relative size-5" />}
+            icon={<ShoppingBag className="relative size-5" />}
           >
-            Claim {PROMO.discountPercent}% off on WhatsApp
+            Order now and save {PROMO.discountPercent}%
           </ButtonLink>
         </Reveal>
       </div>

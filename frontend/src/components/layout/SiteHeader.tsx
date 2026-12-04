@@ -1,14 +1,13 @@
 'use client';
 
+import { ShoppingBag } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { MobileMenu } from '@/components/layout/MobileMenu';
 import { BrandLogo } from '@/components/shared/BrandLogo';
-import { WhatsAppIcon } from '@/components/shared/WhatsAppIcon';
 import { NAV_LINKS } from '@/content/navigation';
 import { cn } from '@/lib/utils/format';
-import { buildWhatsAppLink } from '@/lib/utils/whatsapp';
 
 /** Solid wine-coloured bar: nothing behind it ever shows through or collides with the links. */
 export function SiteHeader() {
@@ -52,15 +51,13 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <a
-            href={buildWhatsAppLink()}
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            href="/order"
             className="hidden items-center gap-2 rounded-full bg-gold-300 px-5 py-2.5 text-sm font-bold text-berry-950 transition-all duration-500 ease-(--ease-silk) hover:bg-gold-200 active:scale-95 sm:inline-flex"
           >
-            <WhatsAppIcon className="size-4" />
+            <ShoppingBag className="size-4" />
             Order now
-          </a>
+          </Link>
           <MobileMenu />
         </div>
       </div>

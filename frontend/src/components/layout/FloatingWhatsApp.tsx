@@ -1,7 +1,17 @@
+'use client';
+
+import { usePathname } from 'next/navigation';
+
 import { WhatsAppIcon } from '@/components/shared/WhatsAppIcon';
 import { buildWhatsAppLink } from '@/lib/utils/whatsapp';
 
+/** Hidden where it would sit on top of the order form's action bar or the orders page. */
+const HIDDEN_ON = ['/order', '/admin'];
+
 export function FloatingWhatsApp() {
+  const pathname = usePathname();
+  if (HIDDEN_ON.some((path) => pathname.startsWith(path))) return null;
+
   return (
     <a
       href={buildWhatsAppLink()}

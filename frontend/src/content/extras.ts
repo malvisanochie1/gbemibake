@@ -25,7 +25,10 @@ export const EXTRA_TREATS: readonly ExtraTreat[] = [
 ];
 
 export const ORDER_STEPS = [
-  { title: 'Pick your treats', body: 'Parfaits, cakes, pies, doughnuts, snacks and more.' },
-  { title: 'Message us on WhatsApp', body: 'Tap the button or scan the code to start the chat.' },
-  { title: 'Celebrate with a smile', body: 'Every package comes with a free handwritten note.' },
+  { title: 'Build your order', body: 'Pick parfaits, cakes, pies, doughnuts, snacks and more.' },
+  {
+    title: 'Choose your day',
+    body: 'Add your free handwritten note, or explain it all in a voice note.',
+  },
+  { title: 'Track every step', body: 'Follow your order from confirmed to baking to ready.' },
 ] as const;

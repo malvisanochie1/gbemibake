@@ -1,6 +1,6 @@
 'use client';
 
-import { Menu, X } from 'lucide-react';
+import { Menu, ShoppingBag, X } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -85,10 +85,18 @@ export function MobileMenu() {
                 ))}
               </nav>
               <a
+                href="/order"
+                onClick={close}
+                className="mt-auto flex items-center justify-center gap-3 rounded-full bg-gold-300 py-4 text-base font-bold text-berry-950"
+              >
+                <ShoppingBag className="size-5" />
+                Build your order
+              </a>
+              <a
                 href={buildWhatsAppLink()}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-auto flex items-center justify-center gap-3 rounded-full bg-gold-300 py-4 text-base font-bold text-berry-950"
+                className="mt-3 flex items-center justify-center gap-3 rounded-full border border-cream-50/20 py-4 text-base font-bold text-cream-50"
               >
                 <WhatsAppIcon className="size-5" />
                 WhatsApp {SITE.phoneDisplay}

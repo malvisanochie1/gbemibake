@@ -1,13 +1,15 @@
+import { ShoppingBag } from 'lucide-react';
+
 import { Reveal } from '@/components/motion/Reveal';
 import { WhatsAppIcon } from '@/components/shared/WhatsAppIcon';
 import { ButtonLink } from '@/components/ui/ButtonLink';
 import { SectionHeading } from '@/components/ui/SectionHeading';
 import { SITE } from '@/config/site';
 import { ORDER_STEPS } from '@/content/extras';
-import { WhatsAppQrCode } from '@/features/order/WhatsAppQrCode';
+import { WhatsAppQrCode } from '@/features/home/WhatsAppQrCode';
 import { buildWhatsAppLink } from '@/lib/utils/whatsapp';
 
-export function OrderSection() {
+export function HowToOrderSection() {
   return (
     <section
       id="order"
@@ -45,6 +47,15 @@ export function OrderSection() {
               </Reveal>
             ))}
           </ol>
+          <Reveal delay={0.2}>
+            <ButtonLink
+              href="/order"
+              className="mt-8"
+              icon={<ShoppingBag className="relative size-5" />}
+            >
+              Build your order
+            </ButtonLink>
+          </Reveal>
         </div>
 
         <Reveal delay={0.2}>

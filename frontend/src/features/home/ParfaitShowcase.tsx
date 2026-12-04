@@ -1,12 +1,11 @@
-import { Check } from 'lucide-react';
+import { Check, ShoppingBag } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 
 import { Reveal } from '@/components/motion/Reveal';
-import { WhatsAppIcon } from '@/components/shared/WhatsAppIcon';
 import { SectionHeading } from '@/components/ui/SectionHeading';
 import { PARFAIT_COLLECTION, PARFAITS, type Parfait } from '@/content/products';
 import { cn, formatNaira } from '@/lib/utils/format';
-import { buildProductOrderLink } from '@/lib/utils/whatsapp';
 
 export function ParfaitShowcase() {
   return (
@@ -91,15 +90,13 @@ function ParfaitCard({ parfait }: { parfait: Parfait }) {
         </p>
         <p className="mt-3 text-sm text-cream-100/75">Perfect for any occasion</p>
 
-        <a
-          href={buildProductOrderLink(parfait.name, priceLabel)}
-          target="_blank"
-          rel="noopener noreferrer"
+        <Link
+          href={`/order?treat=${parfait.slug}`}
           className="mt-auto inline-flex w-fit items-center gap-2.5 rounded-full bg-cream-50 px-5 py-3 text-sm font-bold text-berry-950 transition-all duration-500 ease-(--ease-silk) hover:bg-gold-200 active:scale-95"
         >
-          <WhatsAppIcon className="size-4 text-berry-600" />
+          <ShoppingBag className="size-4 text-berry-600" />
           Order this
-        </a>
+        </Link>
       </div>
 
       <div className="absolute right-[2%] bottom-[-4%] w-[48%] transition-transform duration-[1.4s] ease-(--ease-silk) group-hover:-translate-y-4 group-hover:rotate-[-3deg] sm:right-[5%]">
