@@ -13,12 +13,26 @@ import { useEffect, useState } from 'react';
 
 import { WhatsAppIcon } from '@/components/shared/WhatsAppIcon';
 import { ApiError } from '@/lib/api/http';
-import { fetchTrackedOrder, type OrderStatus, type TrackedOrder } from '@/lib/api/orders.api';
+import { PaymentDetails } from '@/features/payment/PaymentDetails';
+import {
+  fetchTrackedOrder,
+  reportPaymentSent,
+  type OrderStatus,
+  type TrackedOrder,
+} from '@/lib/api/orders.api';
 import { formatDateTime, formatDay } from '@/lib/utils/dates';
 import { cn, formatKobo } from '@/lib/utils/format';
 import { buildWhatsAppLink } from '@/lib/utils/whatsapp';
 
-const JOURNEY: { status: OrderStatus; label: string; detail: string; icon: typeof Check }[] = [
+interface JourneyStep {
+  status: OrderStatus;
+  label: string;
+  detail: string;
+  icon: typeof Check;
+}
+
+/** The kitchen step reads "Baking" only when the order has baked treats; parfaits are made fresh. */
+const journeyFor = (isBaked: boolean): JourneyStep[] => [
   {
     status: 'received',
     label: 'Order received',
@@ -31,7 +45,19 @@ const JOURNEY: { status: OrderStatus; label: string; detail: string; icon: typeo
     detail: 'Your order is confirmed.',
     icon: CircleCheckBig,
   },
-  { status: 'baking', label: 'Baking', detail: 'Your treats are being made.', icon: CookingPot },
+  isBaked
+    ? {
+        status: 'preparing',
+        label: 'Baking',
+        detail: 'Your treats are in the oven.',
+        icon: CookingPot,
+      }
+    : {
+        status: 'preparing',
+        label: 'Being made',
+        detail: 'Your parfait is being layered fresh.',
+        icon: CookingPot,
+      },
   { status: 'ready', label: 'Ready', detail: 'Ready for pickup or on its way.', icon: Cake },
   { status: 'delivered', label: 'Delivered', detail: 'Enjoy the celebration!', icon: PackageCheck },
 ];
@@ -83,7 +109,10 @@ export function TrackingView({ token }: { token: string }) {
     );
   }
 
+  const JOURNEY = journeyFor(order.isBaked);
   const isCancelled = order.status === 'cancelled';
+  const isAwaitingPayment =
+    !order.paymentReportedAt && (order.status === 'received' || order.status === 'confirmed');
   const reachedIndex = JOURNEY.findIndex((step) => step.status === order.status);
   const reachedAt = new Map(order.history.map((event) => [event.status, event.at]));
 
@@ -157,6 +186,23 @@ export function TrackingView({ token }: { token: string }) {
       </section>
 
       <aside className="space-y-4">
+        {isAwaitingPayment ? (
+          <PaymentDetails
+            orderNumber={order.orderNumber}
+            totalKobo={order.totalKobo}
+            hasOtherTreats={order.hasOtherTreats}
+            onTransferSent={async () => {
+              const { paymentReportedAt } = await reportPaymentSent(token);
+              setOrder((current) => (current ? { ...current, paymentReportedAt } : current));
+            }}
+          />
+        ) : null}
+        {order.paymentReportedAt && !isCancelled ? (
+          <p className="flex items-center gap-3 rounded-[1.5rem] bg-gold-100 px-5 py-4 text-sm font-semibold text-berry-900">
+            <CircleCheckBig className="size-5 shrink-0 text-berry-500" />
+            Transfer sent. Gbemi will confirm your payment shortly.
+          </p>
+        ) : null}
         <div className="rounded-[2rem] bg-berry-950 p-6 text-cream-50 sm:p-7">
           <p className="text-xs font-bold tracking-[0.3em] text-gold-300 uppercase">Your treats</p>
           <ul className="mt-4 space-y-3">

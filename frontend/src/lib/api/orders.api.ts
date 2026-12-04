@@ -3,7 +3,14 @@ import { z } from 'zod';
 import { ApiError, apiRequest } from '@/lib/api/http';
 import { isOwnerDevice, markOwnerDevice } from '@/lib/utils/owner-device';
 
-const statusSchema = z.enum(['received', 'confirmed', 'baking', 'ready', 'delivered', 'cancelled']);
+const statusSchema = z.enum([
+  'received',
+  'confirmed',
+  'preparing',
+  'ready',
+  'delivered',
+  'cancelled',
+]);
 export type OrderStatus = z.infer<typeof statusSchema>;
 
 const catalogSchema = z.object({
@@ -51,6 +58,9 @@ const trackedOrderSchema = z.object({
   discountKobo: z.number(),
   totalKobo: z.number(),
   promoApplied: z.boolean(),
+  hasOtherTreats: z.boolean(),
+  isBaked: z.boolean(),
+  paymentReportedAt: z.string().nullable(),
   history: z.array(z.object({ status: statusSchema, at: z.string() })),
   createdAt: z.string(),
 });
@@ -79,6 +89,13 @@ export const submitOrder = (order: OrderRequest) =>
 
 export const fetchTrackedOrder = (token: string) =>
   apiRequest(`/api/orders/track/${encodeURIComponent(token)}`, trackedOrderSchema);
+
+export const reportPaymentSent = (token: string) =>
+  apiRequest(
+    `/api/orders/track/${encodeURIComponent(token)}/payment-sent`,
+    z.object({ paymentReportedAt: z.string().nullable() }),
+    { method: 'POST' },
+  );
 
 export const fetchReferrer = (code: string) =>
   apiRequest(`/api/referrals/${encodeURIComponent(code)}`, z.object({ firstName: z.string() }));

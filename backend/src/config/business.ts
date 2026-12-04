@@ -54,7 +54,7 @@ export const ORDER_LIMITS = {
 export const ORDER_STATUSES = [
   'received',
   'confirmed',
-  'baking',
+  'preparing',
   'ready',
   'delivered',
   'cancelled',

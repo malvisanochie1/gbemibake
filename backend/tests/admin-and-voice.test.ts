@@ -85,15 +85,45 @@ describe('orders page', () => {
     const updated = await agent
       .patch(`/api/admin/orders/${summary.id}/status`)
       .set('Origin', SITE_ORIGIN)
-      .send({ status: 'baking' });
-    expect(updated.body.status).toBe('baking');
+      .send({ status: 'preparing' });
+    expect(updated.body.status).toBe('preparing');
 
     const tracked = await request(app).get(`/api/orders/track/${placed.body.trackingToken}`);
-    expect(tracked.body.status).toBe('baking');
+    expect(tracked.body.status).toBe('preparing');
     expect(tracked.body.history.map((event: { status: string }) => event.status)).toEqual([
       'received',
-      'baking',
+      'preparing',
     ]);
+  });
+
+  it("records the customer's transfer once and labels parfait-only orders as not baked", async () => {
+    const placed = await postOrder(orderPayload());
+    const token = placed.body.trackingToken;
+
+    const before = await request(app).get(`/api/orders/track/${token}`);
+    expect(before.body.paymentReportedAt).toBeNull();
+    expect(before.body.isBaked).toBe(false);
+
+    const first = await request(app)
+      .post(`/api/orders/track/${token}/payment-sent`)
+      .set('Origin', SITE_ORIGIN);
+    expect(first.status).toBe(200);
+    expect(first.body.paymentReportedAt).toEqual(expect.any(String));
+
+    const again = await request(app)
+      .post(`/api/orders/track/${token}/payment-sent`)
+      .set('Origin', SITE_ORIGIN);
+    expect(again.body.paymentReportedAt).toBe(first.body.paymentReportedAt);
+
+    const baked = await postOrder(
+      orderPayload({
+        customer: { name: 'Bola Ade', phone: '0805 111 2222' },
+        otherTreatCategories: ['cakes'],
+        otherTreats: 'One small birthday cake',
+      }),
+    );
+    const bakedTracked = await request(app).get(`/api/orders/track/${baked.body.trackingToken}`);
+    expect(bakedTracked.body.isBaked).toBe(true);
   });
 
   it('rejects unknown statuses and page sizes that are too big', async () => {

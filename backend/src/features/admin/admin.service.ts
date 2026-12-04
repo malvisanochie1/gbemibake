@@ -13,7 +13,7 @@ import {
   type OrderListFilter,
   type OrderRow,
 } from '../orders/orders.repository.js';
-import { trackingTokenFor } from '../orders/orders.service.js';
+import { isBakedOrder, trackingTokenFor } from '../orders/orders.service.js';
 import { voiceNoteListenUrl } from '../voice-notes/voice-notes.links.js';
 import { recordAudit } from './audit.repository.js';
 import { getSettings, updateSettings, type ShopSettingsUpdate } from './settings.repository.js';
@@ -31,6 +31,8 @@ function summarise(order: OrderRow) {
     hasVoiceNote: Boolean(order.voiceNoteId),
     isReferred: Boolean(order.referredByCustomerId),
     notificationStatus: order.notificationStatus,
+    isBaked: isBakedOrder(order),
+    paymentReportedAt: order.paymentReportedAt?.toISOString() ?? null,
     createdAt: order.createdAt.toISOString(),
   };
 }

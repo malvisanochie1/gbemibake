@@ -30,5 +30,5 @@ export const ORDER_STEPS = [
     title: 'Choose your day',
     body: 'Add your free handwritten note, or explain it all in a voice note.',
   },
-  { title: 'Track every step', body: 'Follow your order from confirmed to baking to ready.' },
+  { title: 'Track every step', body: 'Follow your order from confirmed to ready, step by step.' },
 ] as const;

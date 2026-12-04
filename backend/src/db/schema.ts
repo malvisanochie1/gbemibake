@@ -84,6 +84,8 @@ export const orders = pgTable(
     promoApplied: boolean('promo_applied').notNull(),
     notificationStatus: notificationStatus('notification_status').notNull().default('pending'),
     notificationError: text('notification_error'),
+    /** When the customer said they sent the bank transfer. Gbemi confirms it. */
+    paymentReportedAt: timestamp('payment_reported_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 
 import { OrderDetailPanel } from '@/features/admin/OrderDetailPanel';
-import { STATUS_LABEL, STATUS_STYLE } from '@/features/admin/order-status';
+import { STATUS_STYLE, statusLabel } from '@/features/admin/order-status';
 import { OverviewStrip } from '@/features/admin/OverviewStrip';
 import { SettingsPanel } from '@/features/admin/SettingsPanel';
 import { ApiError } from '@/lib/api/http';
@@ -23,7 +23,7 @@ const FILTERS: { value: '' | OrderStatus; label: string }[] = [
   { value: '', label: 'All' },
   { value: 'received', label: 'New' },
   { value: 'confirmed', label: 'Confirmed' },
-  { value: 'baking', label: 'Baking' },
+  { value: 'preparing', label: 'Preparing' },
   { value: 'ready', label: 'Ready' },
   { value: 'delivered', label: 'Delivered' },
   { value: 'cancelled', label: 'Cancelled' },
@@ -230,6 +230,9 @@ export function AdminDashboard({
                         {order.customerName}
                       </p>
                       <p className="text-sm text-berry-900/55">{order.orderNumber}</p>
+                      {order.paymentReportedAt ? (
+                        <p className="mt-1 text-xs font-bold text-emerald-700">✓ Transfer sent</p>
+                      ) : null}
                     </div>
                     <span
                       className={cn(
@@ -237,7 +240,7 @@ export function AdminDashboard({
                         STATUS_STYLE[order.status],
                       )}
                     >
-                      {STATUS_LABEL[order.status]}
+                      {statusLabel(order.status, order.isBaked)}
                     </span>
                   </div>
                   <div className="mt-4 flex items-end justify-between gap-3">

@@ -21,6 +21,7 @@ import {
   listOrderItems,
   listStatusEvents,
   lockDate,
+  markPaymentReported,
   updateCustomerName,
   type CustomerRow,
   type OrderRow,
@@ -176,6 +177,18 @@ async function upsertCustomer(tx: Transaction, phone: string, name: string): Pro
   throw new HttpError(500, 'server_error', 'Something went wrong. Please try again.');
 }
 
+/** Cakes, pies, doughnuts and snacks are baked; parfaits are assembled. */
+export function isBakedOrder(order: Pick<OrderRow, 'otherTreatCategories' | 'otherTreats'>) {
+  return order.otherTreatCategories.length > 0 || Boolean(order.otherTreats);
+}
+
+export async function reportPayment(token: string) {
+  const order = await findOrderByTrackingHash(sha256(token));
+  if (!order) throw notFound("We couldn't find that order.");
+  const paymentReportedAt = await markPaymentReported(order.id);
+  return { paymentReportedAt: paymentReportedAt?.toISOString() ?? null };
+}
+
 export async function getTrackedOrder(token: string) {
   const order = await findOrderByTrackingHash(sha256(token));
   if (!order) throw notFound("We couldn't find that order.");
@@ -199,6 +212,8 @@ export async function getTrackedOrder(token: string) {
     totalKobo: order.totalKobo,
     promoApplied: order.promoApplied,
     hasOtherTreats: Boolean(order.otherTreats),
+    isBaked: isBakedOrder(order),
+    paymentReportedAt: order.paymentReportedAt?.toISOString() ?? null,
     history: events.map((event) => ({
       status: event.status,
       at: event.createdAt.toISOString(),

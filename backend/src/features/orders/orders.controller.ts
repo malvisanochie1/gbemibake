@@ -8,7 +8,7 @@ import { clientIp } from '../../middleware/client-ip.js';
 import { consumeRateLimit } from '../../middleware/rate-limit.js';
 import { sendNewOrderAlert } from '../notifications/notification.service.js';
 import { createOrderSchema, referralCodeSchema, trackingTokenSchema } from './orders.schema.js';
-import { getReferrer, getTrackedOrder, placeOrder } from './orders.service.js';
+import { getReferrer, getTrackedOrder, placeOrder, reportPayment } from './orders.service.js';
 
 const ORDERS_PER_PHONE_PER_DAY = 6;
 
@@ -57,6 +57,12 @@ export const showTrackedOrder: RequestHandler = async (request, response) => {
   const token = trackingTokenSchema.parse(request.params.token);
   response.setHeader('Cache-Control', 'no-store');
   response.json(await getTrackedOrder(token));
+};
+
+export const confirmPaymentSent: RequestHandler = async (request, response) => {
+  const token = trackingTokenSchema.parse(request.params.token);
+  response.setHeader('Cache-Control', 'no-store');
+  response.json(await reportPayment(token));
 };
 
 export const showReferrer: RequestHandler = async (request, response) => {

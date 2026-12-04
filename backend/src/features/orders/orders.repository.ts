@@ -93,6 +93,19 @@ export async function findOrderById(id: string): Promise<OrderRow | undefined> {
   return order;
 }
 
+/** Records the customer's "I've made the transfer" once; later taps keep the first time. */
+export async function markPaymentReported(id: string): Promise<Date | null> {
+  const [row] = await db
+    .update(orders)
+    .set({
+      paymentReportedAt: sql`coalesce(${orders.paymentReportedAt}, now())`,
+      updatedAt: new Date(),
+    })
+    .where(eq(orders.id, id))
+    .returning({ paymentReportedAt: orders.paymentReportedAt });
+  return row?.paymentReportedAt ?? null;
+}
+
 export async function listOrderItems(orderId: string) {
   return db
     .select()

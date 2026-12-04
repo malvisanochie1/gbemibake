@@ -1,17 +1,21 @@
 'use client';
 
-import { Check, Copy, Gift, PackageSearch, Share2 } from 'lucide-react';
+import { Check, Copy, Gift, Heart, PackageSearch, Share2 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { WhatsAppIcon } from '@/components/shared/WhatsAppIcon';
 import { publicEnv } from '@/config/env';
-import type { PlacedOrder } from '@/lib/api/orders.api';
+import { SITE } from '@/config/site';
+import { PaymentDetails } from '@/features/payment/PaymentDetails';
+import { reportPaymentSent, type PlacedOrder } from '@/lib/api/orders.api';
 import { formatDay } from '@/lib/utils/dates';
 import { formatKobo } from '@/lib/utils/format';
 import { buildWhatsAppLink } from '@/lib/utils/whatsapp';
 
 export function OrderConfirmation({ order, firstName }: { order: PlacedOrder; firstName: string }) {
+  const router = useRouter();
   const [hasCopied, setHasCopied] = useState(false);
   const referralLink = `${publicEnv.siteUrl}/order?ref=${order.referralCode}`;
   const trackingPath = `/track/${order.trackingToken}`;
@@ -39,8 +43,8 @@ export function OrderConfirmation({ order, firstName }: { order: PlacedOrder; fi
         Your order is in.
       </h1>
       <p className="mx-auto mt-4 max-w-md text-lg text-berry-900/70">
-        Gbemi has received it and will confirm with you shortly. Keep your tracking link to follow
-        every step.
+        One last step: send your transfer below. Then you can follow your order every step of the
+        way.
       </p>
 
       <div className="mt-8 rounded-[2rem] bg-white p-6 text-left shadow-[0_40px_80px_-50px_rgb(92_3_10/0.5)] sm:p-8">
@@ -54,7 +58,7 @@ export function OrderConfirmation({ order, firstName }: { order: PlacedOrder; fi
             </p>
           </div>
           {order.totalKobo ? (
-            <div className="text-right">
+            <div className="sm:text-right">
               <p className="text-xs font-bold tracking-[0.25em] text-berry-900/50 uppercase">
                 Total
               </p>
@@ -73,13 +77,35 @@ export function OrderConfirmation({ order, firstName }: { order: PlacedOrder; fi
             <span className="font-semibold text-berry-950">{formatDay(order.neededOn)}</span>
           </p>
         ) : null}
+      </div>
+
+      <div className="mt-6">
+        <PaymentDetails
+          orderNumber={order.orderNumber}
+          totalKobo={order.totalKobo ?? 0}
+          hasOtherTreats={Boolean(order.hasOtherTreats)}
+          onTransferSent={async () => {
+            await reportPaymentSent(order.trackingToken);
+            router.push(trackingPath);
+          }}
+        />
         <Link
           href={trackingPath}
-          className="mt-6 flex items-center justify-center gap-3 rounded-full bg-berry-500 px-6 py-4 font-bold text-cream-50 transition-transform duration-300 active:scale-[0.97]"
+          className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-berry-700 underline-offset-4 hover:underline"
         >
-          <PackageSearch className="size-5" />
-          Track my order
+          <PackageSearch className="size-4" />
+          Paying later? Track my order
         </Link>
+      </div>
+
+      <div className="relative mt-6 overflow-hidden rounded-[2rem] bg-gradient-to-br from-gold-200 via-gold-100 to-cream-50 p-8 text-center shadow-[0_30px_70px_-45px_rgb(185_130_26/0.9)]">
+        <Heart className="mx-auto size-8 fill-berry-500 text-berry-500" />
+        <p className="mt-4 font-script text-4xl text-berry-600">Thank you for patronising us!</p>
+        <p className="mx-auto mt-3 max-w-sm text-berry-900/75">
+          Every order means the world to {SITE.name}. We can&apos;t wait to make your celebration
+          sweeter.
+        </p>
+        <p className="mt-4 text-sm font-semibold tracking-wide text-berry-900/60">{SITE.motto}</p>
       </div>
 
       {order.referralCode ? (

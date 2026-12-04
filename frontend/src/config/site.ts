@@ -23,6 +23,14 @@ export const SITE = {
   currency: 'NGN',
 } as const;
 
+/** Bank transfer details customers pay into. Card payments are not offered yet. */
+export const PAYMENT = {
+  bankName: 'OPay',
+  accountNumber: '8050775021',
+  /** Shown only once set, exactly as OPay displays it to the sender. */
+  accountName: '',
+} as const;
+
 export const PROMO = {
   title: 'Christmas & Birthday Promo',
   headline: "It's a Double Celebration!",

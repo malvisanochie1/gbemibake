@@ -4,7 +4,7 @@ import { BellRing, ExternalLink, Gift, LoaderCircle, Phone, X } from 'lucide-rea
 import { useEffect, useState } from 'react';
 
 import { WhatsAppIcon } from '@/components/shared/WhatsAppIcon';
-import { STATUS_FLOW, STATUS_LABEL, STATUS_STYLE } from '@/features/admin/order-status';
+import { STATUS_FLOW, STATUS_STYLE, statusLabel } from '@/features/admin/order-status';
 import { ApiError } from '@/lib/api/http';
 import {
   fetchAdminOrder,
@@ -123,6 +123,19 @@ export function OrderDetailPanel({
               </div>
             </section>
 
+            <section
+              className={cn(
+                'rounded-2xl px-4 py-3 text-sm font-semibold',
+                order.paymentReportedAt
+                  ? 'bg-emerald-50 text-emerald-800'
+                  : 'bg-berry-50 text-berry-900/70',
+              )}
+            >
+              {order.paymentReportedAt
+                ? `Customer says they sent the transfer · ${formatDateTime(order.paymentReportedAt)}. Check your OPay before confirming.`
+                : 'No transfer reported yet.'}
+            </section>
+
             <section>
               <p className="text-xs font-bold tracking-[0.2em] text-berry-900/50 uppercase">
                 Status
@@ -143,7 +156,7 @@ export function OrderDetailPanel({
                     {busyAction === status ? (
                       <LoaderCircle className="size-4 animate-spin" />
                     ) : null}
-                    {STATUS_LABEL[status]}
+                    {statusLabel(status, order.isBaked)}
                   </button>
                 ))}
                 <button
@@ -301,7 +314,7 @@ export function OrderDetailPanel({
               <ul className="mt-2 space-y-1 text-sm text-berry-900/70">
                 {order.history.map((event, index) => (
                   <li key={`${event.status}-${index}`}>
-                    {STATUS_LABEL[event.status]} · {formatDateTime(event.at)}
+                    {statusLabel(event.status, order.isBaked)} · {formatDateTime(event.at)}
                   </li>
                 ))}
               </ul>

@@ -3,7 +3,14 @@ import { z } from 'zod';
 import { ApiError, apiRequest } from '@/lib/api/http';
 import { markOwnerDevice } from '@/lib/utils/owner-device';
 
-const statusSchema = z.enum(['received', 'confirmed', 'baking', 'ready', 'delivered', 'cancelled']);
+const statusSchema = z.enum([
+  'received',
+  'confirmed',
+  'preparing',
+  'ready',
+  'delivered',
+  'cancelled',
+]);
 
 const orderSummarySchema = z.object({
   id: z.string(),
@@ -17,6 +24,8 @@ const orderSummarySchema = z.object({
   hasVoiceNote: z.boolean(),
   isReferred: z.boolean(),
   notificationStatus: z.enum(['pending', 'sent', 'failed', 'skipped']),
+  isBaked: z.boolean(),
+  paymentReportedAt: z.string().nullable(),
   createdAt: z.string(),
 });
 export type AdminOrderSummary = z.infer<typeof orderSummarySchema>;
