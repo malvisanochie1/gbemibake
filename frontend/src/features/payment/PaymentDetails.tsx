@@ -7,16 +7,17 @@ import { PAYMENT } from '@/config/site';
 import { cn, formatKobo } from '@/lib/utils/format';
 
 interface PaymentDetailsProps {
-  orderNumber: string;
+  /** What the customer writes as the transfer narration: their order number or name. */
+  reference: string;
   totalKobo: number;
   hasOtherTreats: boolean;
-  /** Called when the customer taps "I've made the transfer". */
-  onTransferSent: () => Promise<void>;
+  /** Shows the "I've made the transfer" button; leave out when the page has its own. */
+  onTransferSent?: () => Promise<void>;
 }
 
 /** OPay transfer details, each line copyable, with the amount and the order number as narration. */
 export function PaymentDetails({
-  orderNumber,
+  reference,
   totalKobo,
   hasOtherTreats,
   onTransferSent,
@@ -32,7 +33,7 @@ export function PaymentDetails({
     ...(totalKobo > 0
       ? [{ label: 'Amount', value: formatKobo(totalKobo), copyValue: String(totalKobo / 100) }]
       : []),
-    { label: 'Narration', value: orderNumber },
+    { label: 'Narration', value: reference },
   ];
 
   const copy = async (key: string, text: string) => {
@@ -44,6 +45,7 @@ export function PaymentDetails({
   const copyAll = () => copy('all', lines.map((line) => `${line.label}: ${line.value}`).join('\n'));
 
   const sendConfirmation = async () => {
+    if (!onTransferSent) return;
     setIsSending(true);
     setError('');
     try {
@@ -122,19 +124,25 @@ export function PaymentDetails({
       </dl>
 
       <p className="mt-4 text-sm text-cream-100/60">
-        Put <span className="font-semibold text-cream-50">{orderNumber}</span> as the narration so
+        Put <span className="font-semibold text-cream-50">{reference}</span> as the narration so
         Gbemi can match your payment.
       </p>
 
-      <button
-        type="button"
-        onClick={sendConfirmation}
-        disabled={isSending}
-        className="mt-6 flex w-full items-center justify-center gap-3 rounded-full bg-gold-300 px-6 py-4 font-bold text-berry-950 transition-transform duration-300 active:scale-[0.97] disabled:opacity-70"
-      >
-        {isSending ? <LoaderCircle className="size-5 animate-spin" /> : <Send className="size-5" />}
-        I&apos;ve made the transfer
-      </button>
+      {onTransferSent ? (
+        <button
+          type="button"
+          onClick={sendConfirmation}
+          disabled={isSending}
+          className="mt-6 flex w-full items-center justify-center gap-3 rounded-full bg-gold-300 px-6 py-4 font-bold text-berry-950 transition-transform duration-300 active:scale-[0.97] disabled:opacity-70"
+        >
+          {isSending ? (
+            <LoaderCircle className="size-5 animate-spin" />
+          ) : (
+            <Send className="size-5" />
+          )}
+          I&apos;ve made the transfer
+        </button>
+      ) : null}
       {error ? <p className="mt-3 text-center text-sm text-berry-300">{error}</p> : null}
     </div>
   );

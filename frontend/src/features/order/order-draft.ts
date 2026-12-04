@@ -110,13 +110,14 @@ export function previewPrice(draft: OrderDraft, catalog: Catalog): PricePreview 
   };
 }
 
-export type StepId = 'treats' | 'date' | 'details' | 'review';
+export type StepId = 'treats' | 'date' | 'details' | 'review' | 'payment';
 
 export const STEPS: { id: StepId; label: string }[] = [
   { id: 'treats', label: 'Treats' },
   { id: 'date', label: 'Date' },
   { id: 'details', label: 'Details' },
   { id: 'review', label: 'Review' },
+  { id: 'payment', label: 'Payment' },
 ];
 
 const NIGERIAN_OR_INTERNATIONAL_PHONE = /^(\+?\d[\d\s().-]{6,20})$/;
@@ -147,6 +148,7 @@ export function stepProblem(step: StepId, draft: OrderDraft, catalog: Catalog): 
       }
       return null;
     case 'review':
+    case 'payment':
       return null;
   }
 }
@@ -167,6 +169,7 @@ export function toOrderRequest(
   draft: OrderDraft,
   idempotencyKey: string,
   humanCheckToken?: string,
+  paymentSent = false,
 ): OrderRequest {
   return {
     idempotencyKey,
@@ -183,6 +186,7 @@ export function toOrderRequest(
     voiceNoteId: optional(draft.voiceNoteId),
     voiceTranscript: draft.voiceNoteId ? optional(draft.voiceTranscript) : undefined,
     humanCheckToken,
+    paymentSent: paymentSent || undefined,
     website: optional(draft.website),
   };
 }

@@ -130,6 +130,7 @@ export async function placeOrder(input: CreateOrderInput, now = new Date()): Pro
           discountKobo: pricing.discountKobo,
           totalKobo: pricing.totalKobo,
           promoApplied: pricing.promoApplied,
+          paymentReportedAt: input.paymentSent ? new Date() : null,
         },
         pricing.lines.map((line) => ({
           productSlug: line.slug,

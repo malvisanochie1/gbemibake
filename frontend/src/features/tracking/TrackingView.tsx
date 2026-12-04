@@ -188,7 +188,7 @@ export function TrackingView({ token }: { token: string }) {
       <aside className="space-y-4">
         {isAwaitingPayment ? (
           <PaymentDetails
-            orderNumber={order.orderNumber}
+            reference={order.orderNumber}
             totalKobo={order.totalKobo}
             hasOtherTreats={order.hasOtherTreats}
             onTransferSent={async () => {

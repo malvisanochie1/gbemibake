@@ -17,6 +17,7 @@ import {
 } from '@/features/order/order-draft';
 import { DateStep } from '@/features/order/steps/DateStep';
 import { DetailsStep } from '@/features/order/steps/DetailsStep';
+import { PaymentStep } from '@/features/order/steps/PaymentStep';
 import { ReviewStep } from '@/features/order/steps/ReviewStep';
 import { TreatsStep } from '@/features/order/steps/TreatsStep';
 import { useSavedDraft } from '@/features/order/use-saved-draft';
@@ -49,6 +50,7 @@ export function OrderBuilder() {
   const [problem, setProblem] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [placedOrder, setPlacedOrder] = useState<PlacedOrder | null>(null);
+  const [placedPaid, setPlacedPaid] = useState(false);
   const [placedName, setPlacedName] = useState('');
   const [referrer, setReferrer] = useState<{ code: string; firstName: string } | null>(null);
   const [humanCheckToken, setHumanCheckToken] = useState('');
@@ -147,54 +149,65 @@ export function OrderBuilder() {
     if (next) goTo(next.id);
   };
 
-  const placeOrder = useCallback(async (): Promise<{
-    ok: boolean;
-    orderNumber?: string;
-    error?: string;
-  }> => {
-    if (!catalog) return { ok: false, error: 'Menu not loaded' };
-    const current = draftRef.current;
-    for (const item of STEPS) {
-      const issue = stepProblem(item.id, current, catalog);
-      if (issue) {
-        setStep(item.id);
-        setProblem(issue);
-        return { ok: false, error: issue };
+  const placeOrder = useCallback(
+    async (
+      paymentSent = false,
+    ): Promise<{
+      ok: boolean;
+      orderNumber?: string;
+      error?: string;
+    }> => {
+      if (!catalog) return { ok: false, error: 'Menu not loaded' };
+      const current = draftRef.current;
+      for (const item of STEPS) {
+        const issue = stepProblem(item.id, current, catalog);
+        if (issue) {
+          setStep(item.id);
+          setProblem(issue);
+          return { ok: false, error: issue };
+        }
       }
-    }
 
-    if (!idempotencyKeyRef.current) idempotencyKeyRef.current = crypto.randomUUID();
-    setIsSubmitting(true);
-    setProblem('');
-    try {
-      const order = await submitOrder(
-        toOrderRequest(current, idempotencyKeyRef.current, humanCheckToken || undefined),
-      );
-      idempotencyKeyRef.current = '';
-      clearSavedDraft();
-      setPlacedName(current.name.trim().split(' ')[0] ?? '');
-      setPlacedOrder(order);
-      dispatch({ type: 'reset' });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return { ok: true, orderNumber: order.orderNumber };
-    } catch (error) {
-      const apiError = error instanceof ApiError ? error : null;
-      const message = apiError?.message ?? 'Something went wrong. Please try again.';
-      // A rejected order will never succeed with the same key, so start fresh next time.
-      if (apiError && apiError.status >= 400 && apiError.status < 500)
+      if (!idempotencyKeyRef.current) idempotencyKeyRef.current = crypto.randomUUID();
+      setIsSubmitting(true);
+      setProblem('');
+      try {
+        const order = await submitOrder(
+          toOrderRequest(
+            current,
+            idempotencyKeyRef.current,
+            humanCheckToken || undefined,
+            paymentSent,
+          ),
+        );
         idempotencyKeyRef.current = '';
-      if (apiError?.code === 'invalid_voice_note') {
-        dispatch({ type: 'update', patch: { voiceNoteId: '', voiceTranscript: '' } });
+        clearSavedDraft();
+        setPlacedName(current.name.trim().split(' ')[0] ?? '');
+        setPlacedOrder(order);
+        setPlacedPaid(paymentSent);
+        dispatch({ type: 'reset' });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return { ok: true, orderNumber: order.orderNumber };
+      } catch (error) {
+        const apiError = error instanceof ApiError ? error : null;
+        const message = apiError?.message ?? 'Something went wrong. Please try again.';
+        // A rejected order will never succeed with the same key, so start fresh next time.
+        if (apiError && apiError.status >= 400 && apiError.status < 500)
+          idempotencyKeyRef.current = '';
+        if (apiError?.code === 'invalid_voice_note') {
+          dispatch({ type: 'update', patch: { voiceNoteId: '', voiceTranscript: '' } });
+        }
+        if (apiError?.code?.startsWith('date_')) void loadCatalog();
+        const errorStep = apiError ? STEP_FOR_ERROR[apiError.code] : undefined;
+        if (errorStep) setStep(errorStep);
+        setProblem(message);
+        return { ok: false, error: message };
+      } finally {
+        setIsSubmitting(false);
       }
-      if (apiError?.code?.startsWith('date_')) void loadCatalog();
-      const errorStep = apiError ? STEP_FOR_ERROR[apiError.code] : undefined;
-      if (errorStep) setStep(errorStep);
-      setProblem(message);
-      return { ok: false, error: message };
-    } finally {
-      setIsSubmitting(false);
-    }
-  }, [catalog, clearSavedDraft, dispatch, humanCheckToken, loadCatalog]);
+    },
+    [catalog, clearSavedDraft, dispatch, humanCheckToken, loadCatalog],
+  );
 
   // Built at call time so the assistant always works on the latest order.
   const handleAssistantTool = useCallback(
@@ -204,16 +217,16 @@ export function OrderBuilder() {
         getDraft: () => draftRef.current,
         catalog,
         dispatch,
-        placeOrder,
+        goToPayment: () => goTo('payment'),
       })(name, args);
     },
-    [catalog, dispatch, placeOrder],
+    [catalog, dispatch],
   );
 
   if (placedOrder) {
     return (
       <div className="px-[6%] py-16 sm:py-20">
-        <OrderConfirmation order={placedOrder} firstName={placedName} />
+        <OrderConfirmation order={placedOrder} firstName={placedName} isPaid={placedPaid} />
       </div>
     );
   }
@@ -288,6 +301,9 @@ export function OrderBuilder() {
             {step === 'review' ? (
               <ReviewStep catalog={catalog} draft={draft} onHumanCheckToken={setHumanCheckToken} />
             ) : null}
+            {step === 'payment' ? (
+              <PaymentStep preview={preview} customerName={draft.name} />
+            ) : null}
           </div>
 
           {problem ? (
@@ -310,10 +326,11 @@ export function OrderBuilder() {
               </button>
             ) : null}
             <PrimaryAction
-              isReview={step === 'review'}
+              step={step}
+              canPayNow={preview.totalKobo > 0}
               isSubmitting={isSubmitting}
               onNext={goNext}
-              onPlace={() => void placeOrder()}
+              onPlace={(paymentSent) => void placeOrder(paymentSent)}
             />
           </div>
         </div>
@@ -354,10 +371,11 @@ export function OrderBuilder() {
             </p>
           </div>
           <PrimaryAction
-            isReview={step === 'review'}
+            step={step}
+            canPayNow={preview.totalKobo > 0}
             isSubmitting={isSubmitting}
             onNext={goNext}
-            onPlace={() => void placeOrder()}
+            onPlace={(paymentSent) => void placeOrder(paymentSent)}
           />
         </div>
       </div>
@@ -366,23 +384,33 @@ export function OrderBuilder() {
 }
 
 interface PrimaryActionProps {
-  isReview: boolean;
+  step: StepId;
+  canPayNow: boolean;
   isSubmitting: boolean;
   onNext: () => void;
-  onPlace: () => void;
+  onPlace: (paymentSent: boolean) => void;
 }
 
-function PrimaryAction({ isReview, isSubmitting, onNext, onPlace }: PrimaryActionProps) {
+function PrimaryAction({ step, canPayNow, isSubmitting, onNext, onPlace }: PrimaryActionProps) {
+  const isPayment = step === 'payment';
+  const idleLabel = isPayment
+    ? canPayNow
+      ? "I've made the transfer"
+      : 'Place order'
+    : step === 'review'
+      ? 'Continue to payment'
+      : 'Continue';
+
   return (
     <button
       type="button"
-      onClick={isReview ? onPlace : onNext}
+      onClick={isPayment ? () => onPlace(canPayNow) : onNext}
       disabled={isSubmitting}
-      className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-berry-500 px-7 py-4 font-bold text-cream-50 shadow-[0_15px_35px_-12px_rgb(229_9_20/0.85)] transition-transform duration-300 active:scale-95 disabled:opacity-70"
+      className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-berry-500 px-7 py-4 font-bold whitespace-nowrap text-cream-50 shadow-[0_15px_35px_-12px_rgb(229_9_20/0.85)] transition-transform duration-300 active:scale-95 disabled:opacity-70"
     >
       {isSubmitting ? <LoaderCircle className="size-5 animate-spin" /> : null}
-      {isReview ? (isSubmitting ? 'Placing order…' : 'Place order') : 'Continue'}
-      {!isReview && !isSubmitting ? <ArrowRight className="size-5" /> : null}
+      {isSubmitting ? 'Placing order…' : idleLabel}
+      {!isPayment && !isSubmitting ? <ArrowRight className="size-5" /> : null}
     </button>
   );
 }

@@ -59,6 +59,8 @@ export const createOrderSchema = z
     voiceNoteId: z.uuid().optional(),
     voiceTranscript: optionalCleanText(2000),
     humanCheckToken: z.string().max(4096).optional(),
+    /** The customer tapped "I've made the transfer" before placing the order. */
+    paymentSent: z.boolean().optional(),
     /** Hidden field real visitors never see; bots fill it in. */
     website: z.string().max(200).optional(),
   })

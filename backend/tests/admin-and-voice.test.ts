@@ -124,6 +124,14 @@ describe('orders page', () => {
     );
     const bakedTracked = await request(app).get(`/api/orders/track/${baked.body.trackingToken}`);
     expect(bakedTracked.body.isBaked).toBe(true);
+
+    const prepaid = await postOrder(
+      orderPayload({ customer: { name: 'Kemi Ola', phone: '0806 333 4444' }, paymentSent: true }),
+    );
+    const prepaidTracked = await request(app).get(
+      `/api/orders/track/${prepaid.body.trackingToken}`,
+    );
+    expect(prepaidTracked.body.paymentReportedAt).toEqual(expect.any(String));
   });
 
   it('rejects unknown statuses and page sizes that are too big', async () => {

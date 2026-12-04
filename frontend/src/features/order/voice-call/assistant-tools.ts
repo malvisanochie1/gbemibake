@@ -14,7 +14,7 @@ interface ToolContext {
   getDraft: () => OrderDraft;
   catalog: Catalog;
   dispatch: Dispatch<DraftAction>;
-  placeOrder: () => Promise<{ ok: boolean; orderNumber?: string; error?: string }>;
+  goToPayment: () => void;
 }
 
 const text = (value: unknown, max: number) =>
@@ -28,7 +28,7 @@ export function createAssistantToolHandler({
   getDraft,
   catalog,
   dispatch,
-  placeOrder,
+  goToPayment,
 }: ToolContext) {
   return async (name: string, args: Record<string, unknown>): Promise<unknown> => {
     switch (name) {
@@ -104,8 +104,21 @@ export function createAssistantToolHandler({
           missing,
         };
       }
-      case 'place_order':
-        return placeOrder();
+      case 'go_to_payment': {
+        const draft = getDraft();
+        const missing = STEPS.map((step) => stepProblem(step.id, draft, catalog)).filter(Boolean);
+        if (missing.length) return { ok: false, missing };
+        goToPayment();
+        const total = previewPrice(draft, catalog).totalKobo;
+        return {
+          ok: true,
+          total_naira: total / 100,
+          next:
+            total > 0
+              ? 'The OPay transfer details are on screen. The order is placed when the customer taps "I\'ve made the transfer".'
+              : 'Nothing has a fixed price. The customer taps "Place order" and Gbemi will message the price.',
+        };
+      }
       default:
         return { ok: false, error: 'Unknown tool' };
     }

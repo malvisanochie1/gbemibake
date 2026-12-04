@@ -15,6 +15,7 @@ import {
 import type { OrderStatus } from '@/lib/api/orders.api';
 import { formatDateTime, formatDay } from '@/lib/utils/dates';
 import { formatPhone } from '@/lib/utils/phone';
+import { useScrollLock } from '@/lib/hooks/use-scroll-lock';
 import { cn, formatKobo } from '@/lib/utils/format';
 
 interface OrderDetailPanelProps {
@@ -33,6 +34,7 @@ export function OrderDetailPanel({
   const [order, setOrder] = useState<AdminOrderDetail | null>(null);
   const [error, setError] = useState('');
   const [busyAction, setBusyAction] = useState('');
+  useScrollLock(true);
 
   useEffect(() => {
     let isCurrent = true;
@@ -84,7 +86,7 @@ export function OrderDetailPanel({
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6 py-6">
+      <div className="flex-1 overflow-y-auto overscroll-contain px-6 py-6">
         {!order && !error ? (
           <LoaderCircle className="mx-auto mt-16 size-7 animate-spin text-berry-500" />
         ) : null}

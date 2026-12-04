@@ -45,9 +45,8 @@ function harness() {
     getDraft: () => draft,
     catalog,
     dispatch,
-    placeOrder: async () => {
+    goToPayment: () => {
       placed.push(draft);
-      return { ok: true, orderNumber: 'GB-TEST22' };
     },
   });
   return { handle, getDraft: () => draft, placed };
@@ -124,7 +123,7 @@ describe('voice assistant tools', () => {
     expect(summary.total_naira).toBe(9000);
     expect(summary.missing).toEqual([]);
 
-    expect(await handle('place_order', {})).toEqual({ ok: true, orderNumber: 'GB-TEST22' });
+    expect(await handle('go_to_payment', {})).toMatchObject({ ok: true });
     expect(placed[0]?.referralCode).toBe('QG2FH');
     expect(getDraft().otherTreats).toBe('Red velvet cake for 10');
   });

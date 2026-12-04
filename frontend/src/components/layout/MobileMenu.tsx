@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom';
 import { WhatsAppIcon } from '@/components/shared/WhatsAppIcon';
 import { SITE } from '@/config/site';
 import { NAV_LINKS } from '@/content/navigation';
+import { useScrollLock } from '@/lib/hooks/use-scroll-lock';
 import { buildWhatsAppLink } from '@/lib/utils/whatsapp';
 
 const subscribeNoop = () => () => {};
@@ -20,8 +21,9 @@ export function MobileMenu() {
     () => false,
   );
 
+  useScrollLock(isOpen);
+
   useEffect(() => {
-    document.body.style.overflow = isOpen ? 'hidden' : '';
     if (!isOpen) return;
 
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -29,7 +31,6 @@ export function MobileMenu() {
     };
     window.addEventListener('keydown', closeOnEscape);
     return () => {
-      document.body.style.overflow = '';
       window.removeEventListener('keydown', closeOnEscape);
     };
   }, [isOpen]);

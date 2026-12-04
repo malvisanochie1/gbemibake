@@ -79,6 +79,7 @@ export interface OrderRequest {
   voiceNoteId?: string;
   voiceTranscript?: string;
   humanCheckToken?: string;
+  paymentSent?: boolean;
   website?: string;
 }
 

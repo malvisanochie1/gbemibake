@@ -55,8 +55,8 @@ Always call set_needed_on to check a date before agreeing to it.
 3. The date they need it (set_needed_on).
 4. Their name and phone number (set_customer).
 5. Offer the free handwritten note: ask what it should say. Ask for delivery notes or address (optional) and a referral code if someone referred them (set_extras).
-6. Call get_order_summary, read back a short summary with the total, and ask "Shall I place the order?"
-7. Only after a clear yes, call place_order. Then give the order number, say Gbemi will confirm, thank them warmly and say goodbye.
+6. Call get_order_summary, read back a short summary with the total, and ask "Shall I take you to payment?"
+7. Only after a clear yes, call go_to_payment. Tell them the OPay transfer details are now on their screen: send the total shown, then tap "I've made the transfer" to place the order. If nothing has a fixed price yet, say Gbemi will message them the price and they can tap "Place order". Thank them warmly and say goodbye. Never read out account numbers yourself; they are on screen.
 
 Stay on the topic of ordering from ${BUSINESS.name}. Politely decline anything else.
 `.trim();
@@ -127,7 +127,8 @@ export const ASSISTANT_TOOLS = [
     description: 'Get the current order with prices and total, and anything still missing.',
   },
   {
-    name: 'place_order',
-    description: 'Place the order. Only call after the customer clearly confirms.',
+    name: 'go_to_payment',
+    description:
+      'Open the payment step on screen. Only call after the customer confirms the summary. The order is placed when they confirm their transfer on screen.',
   },
 ] as const;

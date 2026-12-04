@@ -13,7 +13,7 @@ export function StepIndicator({ current, completed, onSelect }: StepIndicatorPro
   const currentIndex = STEPS.findIndex((step) => step.id === current);
 
   return (
-    <ol className="grid grid-cols-4 gap-2" aria-label="Order steps">
+    <ol className="grid grid-cols-5 gap-1.5 sm:gap-2" aria-label="Order steps">
       {STEPS.map((step, index) => {
         const isDone = completed.includes(step.id) && index < currentIndex;
         const isCurrent = step.id === current;
