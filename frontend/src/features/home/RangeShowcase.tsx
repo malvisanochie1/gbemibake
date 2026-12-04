@@ -7,7 +7,7 @@ import { SectionHeading } from '@/components/ui/SectionHeading';
 import { RANGE, type RangeCategory } from '@/content/products';
 import { cn } from '@/lib/utils/format';
 
-/** Bento layout: wide photo tiles on the outside, typographic tiles where no photo exists. */
+/** Bento layout: wide and tall photo tiles; a typographic tile stands in if a photo is missing. */
 const TILE_LAYOUT: Record<string, string> = {
   cakes: 'col-span-2 md:col-start-1 md:row-start-1',
   pies: 'md:col-start-1 md:row-start-2',
@@ -81,14 +81,15 @@ function RangeTile({ category }: { category: RangeCategory }) {
         alt={category.name}
         fill
         sizes="(min-width: 768px) 50vw, 100vw"
+        style={category.imagePosition ? { objectPosition: category.imagePosition } : undefined}
         className="object-cover transition-transform duration-[1.6s] ease-(--ease-silk) group-hover:scale-110"
       />
       <div className="absolute inset-0 bg-gradient-to-t from-berry-950/90 via-berry-950/10 to-transparent" />
-      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-5 sm:p-6">
-        <h3 className="font-display text-3xl font-extrabold tracking-[-0.03em] text-cream-50 sm:text-4xl">
+      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-4 sm:p-6">
+        <h3 className="font-display text-[1.4rem] font-extrabold tracking-[-0.03em] whitespace-nowrap text-cream-50 sm:text-4xl">
           {category.name}
         </h3>
-        <span className="grid size-11 shrink-0 place-items-center rounded-full text-cream-50 glass transition-all duration-700 ease-(--ease-silk) group-hover:bg-gold-300 group-hover:text-berry-950">
+        <span className="hidden size-11 shrink-0 place-items-center rounded-full text-cream-50 glass transition-all duration-700 ease-(--ease-silk) group-hover:bg-gold-300 group-hover:text-berry-950 sm:grid">
           <ArrowUpRight className="size-5" />
         </span>
       </div>

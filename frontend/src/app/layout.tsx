@@ -5,6 +5,7 @@ import { Suspense } from 'react';
 import { FloatingWhatsApp } from '@/components/layout/FloatingWhatsApp';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SiteHeader } from '@/components/layout/SiteHeader';
+import { publicEnv } from '@/config/env';
 import { SITE } from '@/config/site';
 
 import './globals.css';
@@ -31,11 +32,20 @@ const dancing = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(publicEnv.siteUrl),
   title: {
     default: `${SITE.name} · ${SITE.tagline}`,
     template: `%s · ${SITE.name}`,
   },
   description: SITE.description,
+  openGraph: {
+    type: 'website',
+    siteName: SITE.name,
+    locale: 'en_NG',
+    title: `${SITE.name} · ${SITE.tagline}`,
+    description: SITE.description,
+  },
+  twitter: { card: 'summary_large_image' },
 };
 
 export const viewport: Viewport = {
