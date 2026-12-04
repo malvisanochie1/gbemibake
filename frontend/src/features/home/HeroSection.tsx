@@ -31,7 +31,7 @@ export function HeroSection() {
       <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-[6%] lg:grid-cols-[1.05fr_1fr] lg:gap-6">
         <div className="relative z-10">
           <p
-            style={stagger(3.05)}
+            style={stagger(3.75)}
             className="hero-rise inline-flex items-center gap-2 rounded-full py-1.5 pr-4 pl-1.5 text-xs font-semibold text-cream-100 glass sm:text-sm"
           >
             <span className="rounded-full bg-berry-500 px-3 py-1 text-[0.7rem] font-bold tracking-wider text-cream-50 uppercase">
@@ -41,7 +41,7 @@ export function HeroSection() {
           </p>
 
           <h1
-            style={stagger(3.17)}
+            style={stagger(3.87)}
             className="hero-rise mt-6 font-display text-[clamp(2.9rem,9vw,6.6rem)] leading-[0.9] font-extrabold tracking-[-0.045em] text-cream-50"
           >
             Fruit &amp; Cake
@@ -51,7 +51,7 @@ export function HeroSection() {
           </h1>
 
           <p
-            style={stagger(3.29)}
+            style={stagger(3.99)}
             className="hero-rise mt-6 max-w-md text-base leading-relaxed text-cream-100/75 sm:text-lg"
           >
             <span className="font-semibold text-cream-50">{PARFAIT_LINE}</span> {PROMO.message}{' '}
@@ -59,7 +59,7 @@ export function HeroSection() {
           </p>
 
           <div
-            style={stagger(3.41)}
+            style={stagger(4.11)}
             className="hero-rise mt-8 flex flex-wrap items-center gap-3 sm:mt-9"
           >
             <ButtonLink href="/order" icon={<ShoppingBag className="relative size-5" />}>
@@ -75,7 +75,7 @@ export function HeroSection() {
           </div>
 
           <dl
-            style={stagger(3.53)}
+            style={stagger(4.23)}
             className="hero-rise mt-12 hidden gap-8 border-t border-cream-50/10 pt-6 sm:flex"
           >
             {PARFAITS.map((parfait) => (
@@ -93,7 +93,7 @@ export function HeroSection() {
 
         <div className="relative mx-auto -mt-4 aspect-square w-full max-w-[22rem] sm:max-w-[34rem] lg:mt-0">
           <div
-            style={stagger(2.85)}
+            style={stagger(3.55)}
             className="hero-bloom absolute inset-[6%] rounded-full border border-gold-300/25"
           >
             <div className="motion-spin absolute inset-[9%] rounded-full border border-dashed border-gold-300/20" />
@@ -101,7 +101,7 @@ export function HeroSection() {
           </div>
 
           <div
-            style={stagger(3.15)}
+            style={stagger(3.85)}
             className="hero-slide-left absolute bottom-[8%] left-[6%] w-[41%]"
           >
             <div className="motion-float">
@@ -118,7 +118,7 @@ export function HeroSection() {
           </div>
 
           <div
-            style={stagger(3.25)}
+            style={stagger(3.95)}
             className="hero-slide-right absolute right-[5%] bottom-[4%] w-[45%]"
           >
             <div className="motion-float [animation-delay:-3.5s]">
@@ -135,7 +135,7 @@ export function HeroSection() {
           </div>
 
           <div
-            style={stagger(3.5)}
+            style={stagger(4.2)}
             className="hero-stamp absolute top-[-2%] right-[-3%] w-[26%] drop-shadow-[0_20px_30px_rgb(0_0_0/0.45)]"
           >
             <PromoStamp />

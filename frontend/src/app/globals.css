@@ -309,140 +309,141 @@
 }
 
 /*
- * Intro: the parfait film plays (0-2.5s), the logo settles as the lid closes,
- * then the curtain parts. CSS-only so it can never get stuck on screen.
+ * Intro: the parfait fills inside a gold ring, the name rises, then the
+ * camera dives into the cup while the page opens from the middle.
  */
-.intro-curtain {
+@property --intro-hole {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+.intro {
   position: fixed;
   inset: 0;
   z-index: 100;
   display: grid;
   place-items: center;
   overflow: hidden;
-  pointer-events: auto;
-  animation: intro-curtain-release 0.01s linear 4.05s forwards;
+  background: radial-gradient(70% 45% at 50% 44%, #4a171b, var(--color-berry-950) 72%);
+  /* Failsafe: the intro always clears, even if scripts never run. */
+  animation: intro-release 0.4s ease 7s forwards;
 }
 
-.intro-curtain__panel {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 50.5%;
-  background: var(--color-berry-950);
-  transform-origin: top;
-}
-
-.intro-curtain__panel--left {
-  left: 0;
-  background: radial-gradient(120% 70% at 100% 46%, #4a171b, var(--color-berry-950) 62%);
-  animation: intro-curtain-left 1.1s var(--ease-silk) 2.95s forwards;
-}
-
-.intro-curtain__panel--right {
-  right: 0;
-  background: radial-gradient(120% 70% at 0% 46%, #4a171b, var(--color-berry-950) 62%);
-  animation: intro-curtain-right 1.1s var(--ease-silk) 2.95s forwards;
-}
-
-.intro-curtain__stage {
-  position: relative;
-  z-index: 1;
+.intro__stage {
   display: grid;
   justify-items: center;
-  width: min(100vw, 32rem);
-  animation: intro-curtain-stage-out 0.45s var(--ease-silk) 2.85s forwards;
+  gap: 1rem;
+  width: min(78vw, 22rem);
+  transform-origin: 50% 38%;
 }
 
-/* A soft round feather melts the film's square edges into the backdrop. */
-.intro-curtain__media {
+.intro__dial {
+  position: relative;
   width: 100%;
   aspect-ratio: 1;
-  background: url('/intro/parfait-finished.webp') center / cover no-repeat;
-  mask-image: radial-gradient(closest-side, #000 42%, rgb(0 0 0 / 0.55) 70%, transparent 100%);
-  opacity: 0;
-  animation: intro-curtain-fade-in 0.35s ease-out forwards;
 }
 
-.intro-curtain__video {
+.intro__dial svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.intro__track {
+  fill: none;
+  stroke: rgb(255 217 119 / 0.14);
+  stroke-width: 2.2;
+}
+
+.intro__ring {
+  fill: none;
+  stroke: var(--color-gold-300);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 5px rgb(255 217 119 / 0.75));
+}
+
+.intro__dot {
+  fill: #fff6d6;
+  filter: drop-shadow(0 0 6px var(--color-gold-300));
+}
+
+.intro__film {
+  position: absolute;
+  inset: 7%;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #4a171b url('/intro/parfait-finished.webp') center / cover no-repeat;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 217 119 / 0.18),
+    0 18px 40px rgb(0 0 0 / 0.45);
+}
+
+.intro__film video {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transform: scale(1.18) translateY(3%);
 }
 
-.intro-curtain__media[data-still='true'] .intro-curtain__video {
+.intro__film[data-still='true'] video {
   visibility: hidden;
 }
 
-.intro-curtain__logo {
-  width: min(70%, 19rem);
-  margin-top: -14%;
-  padding: 0.75rem 1rem;
+.intro__logo {
+  padding: 0.6rem 1.4rem;
   border-radius: 999px;
   background: var(--color-cream-50);
-  box-shadow: 0 20px 60px rgb(31 1 4 / 0.55);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.5);
   opacity: 0;
-  transform: translate3d(0, 18px, 0) scale(0.92);
-  animation: intro-curtain-logo 0.6s var(--ease-silk) 2.2s forwards;
+  transform: translate3d(0, 14px, 0) scale(0.92);
+  transition:
+    opacity 0.5s ease,
+    transform 0.6s var(--ease-silk);
 }
 
-.intro-curtain[data-skipped='true'] {
-  animation: intro-curtain-skip 0.45s var(--ease-silk) forwards;
+.intro:not([data-phase='filling']) .intro__ring {
+  animation: intro-ring-glow 0.7s ease-out;
 }
 
-@keyframes intro-curtain-fade-in {
-  to {
-    opacity: 1;
-  }
+.intro:not([data-phase='filling']) .intro__logo {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0.25s;
 }
 
-@keyframes intro-curtain-logo {
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.intro[data-phase='diving'] {
+  --intro-hole: 140%;
+  mask: radial-gradient(
+    circle at 50% 40%,
+    transparent var(--intro-hole),
+    #000 calc(var(--intro-hole) + 14%)
+  );
+  transition: --intro-hole 0.85s cubic-bezier(0.65, 0, 0.25, 1) 0.2s;
 }
 
-@keyframes intro-curtain-stage-out {
-  to {
-    opacity: 0;
-    transform: scale(1.06);
-  }
+.intro[data-phase='diving'] .intro__stage {
+  opacity: 0;
+  filter: blur(4px);
+  transform: scale(7);
+  transition:
+    transform 0.9s cubic-bezier(0.7, 0, 0.2, 1),
+    opacity 0.6s ease 0.25s,
+    filter 0.6s ease;
 }
 
-/* The top of each panel leads and the hem trails, like fabric being drawn. */
-@keyframes intro-curtain-left {
-  0% {
-    transform: translateX(0) skewX(0);
-  }
-  45% {
-    transform: translateX(-38%) skewX(6deg) scaleX(0.82);
-  }
-  100% {
-    transform: translateX(-104%) skewX(0) scaleX(0.6);
-  }
-}
-
-@keyframes intro-curtain-right {
-  0% {
-    transform: translateX(0) skewX(0);
-  }
-  45% {
-    transform: translateX(38%) skewX(-6deg) scaleX(0.82);
-  }
-  100% {
-    transform: translateX(104%) skewX(0) scaleX(0.6);
+@keyframes intro-ring-glow {
+  40% {
+    stroke-width: 5;
+    filter: drop-shadow(0 0 16px var(--color-gold-300));
   }
 }
 
-@keyframes intro-curtain-release {
-  to {
-    visibility: hidden;
-    pointer-events: none;
-  }
-}
-
-@keyframes intro-curtain-skip {
+@keyframes intro-release {
   to {
     opacity: 0;
     visibility: hidden;
@@ -493,20 +494,16 @@
     animation: none;
   }
 
-  /* No film: the finished parfait and logo show briefly, then fade. */
-  .intro-curtain {
-    animation: intro-curtain-skip 0.6s ease 1s forwards;
+  /* No film: the finished parfait and name show briefly, then fade. */
+  .intro {
+    animation: intro-release 0.6s ease 1.2s forwards;
   }
 
-  .intro-curtain__video {
+  .intro__film video {
     visibility: hidden;
   }
 
-  .intro-curtain__panel,
-  .intro-curtain__stage,
-  .intro-curtain__media,
-  .intro-curtain__logo {
-    animation: none;
+  .intro__logo {
     opacity: 1;
     transform: none;
   }
