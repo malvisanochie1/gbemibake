@@ -15,6 +15,7 @@ const jakarta = localFont({
   variable: '--font-jakarta',
   weight: '200 800',
   display: 'swap',
+  adjustFontFallback: false,
 });
 
 const bricolage = localFont({
@@ -22,6 +23,7 @@ const bricolage = localFont({
   variable: '--font-bricolage',
   weight: '200 800',
   display: 'swap',
+  adjustFontFallback: false,
 });
 
 const dancing = localFont({
@@ -29,23 +31,31 @@ const dancing = localFont({
   variable: '--font-dancing',
   weight: '400 700',
   display: 'swap',
+  adjustFontFallback: false,
 });
 
 export const metadata: Metadata = {
   metadataBase: new URL(publicEnv.siteUrl),
-  title: {
-    default: `${SITE.name} · ${SITE.tagline}`,
-    template: `%s · ${SITE.name}`,
-  },
+  title: { default: SITE.title, template: `%s · ${SITE.name}` },
   description: SITE.description,
+  applicationName: SITE.name,
+  keywords: [...SITE.keywords],
+  authors: [{ name: SITE.name }],
+  creator: SITE.name,
+  publisher: SITE.name,
+  category: 'food',
+  alternates: { canonical: '/' },
+  formatDetection: { telephone: false, email: false, address: false },
+  appleWebApp: { title: SITE.name, statusBarStyle: 'black-translucent' },
   openGraph: {
     type: 'website',
     siteName: SITE.name,
-    locale: 'en_NG',
-    title: `${SITE.name} · ${SITE.tagline}`,
+    locale: SITE.locale,
+    url: '/',
+    title: SITE.title,
     description: SITE.description,
   },
-  twitter: { card: 'summary_large_image' },
+  twitter: { card: 'summary_large_image', title: SITE.title, description: SITE.description },
 };
 
 export const viewport: Viewport = {

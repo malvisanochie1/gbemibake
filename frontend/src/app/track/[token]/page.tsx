@@ -6,6 +6,7 @@ import { TrackingView } from '@/features/tracking/TrackingView';
 
 export const metadata: Metadata = {
   title: 'Track your order',
+  description: 'See the latest on your GbemiBakes order.',
   robots: { index: false, follow: false },
 };
 

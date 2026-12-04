@@ -39,6 +39,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // Product photos are already sized and compressed, so they are served as-is
+  // from their own paths instead of through the image optimiser.
+  images: { unoptimized: true },
   turbopack: {
     rules: {
       '*.css': {

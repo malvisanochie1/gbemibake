@@ -5,6 +5,7 @@ import { AdminApp } from '@/features/admin/AdminApp';
 
 export const metadata: Metadata = {
   title: 'Orders',
+  description: 'GbemiBakes orders.',
   robots: { index: false, follow: false },
 };
 
