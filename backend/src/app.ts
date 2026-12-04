@@ -49,3 +49,6 @@ export function createApp() {
 
   return app;
 }
+
+/** Vercel serves this default export; src/index.ts runs the same app locally. */
+export default createApp();
