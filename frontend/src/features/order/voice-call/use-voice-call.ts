@@ -4,6 +4,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiError } from '@/lib/api/http';
 import { startVoiceCallSession } from '@/lib/api/orders.api';
+import { isOwnerDevice } from '@/lib/utils/owner-device';
+
+/** Pulls the human-readable message out of an OpenAI error reply. */
+function readOpenAiMessage(body: string): string {
+  try {
+    const parsed = JSON.parse(body) as { error?: { message?: string } };
+    if (parsed.error?.message) return parsed.error.message.slice(0, 200);
+  } catch {
+    // Not JSON; fall through to the raw text.
+  }
+  return body.slice(0, 200) || 'no details';
+}
 
 export type CallState = 'idle' | 'connecting' | 'listening' | 'speaking' | 'ended' | 'error';
 
@@ -137,19 +149,25 @@ export function useVoiceCall(onTool: ToolHandler) {
 
       const offer = await peer.createOffer();
       await peer.setLocalDescription(offer);
-      const answer = await fetch(
-        `${REALTIME_CALLS_URL}?model=${encodeURIComponent(session.model)}`,
-        {
-          method: 'POST',
-          body: offer.sdp,
-          headers: {
-            Authorization: `Bearer ${session.clientSecret}`,
-            'Content-Type': 'application/sdp',
-          },
-          signal: AbortSignal.timeout(15_000),
+      // The model and voice are fixed when the server mints the key.
+      const answer = await fetch(REALTIME_CALLS_URL, {
+        method: 'POST',
+        body: offer.sdp,
+        headers: {
+          Authorization: `Bearer ${session.clientSecret}`,
+          'Content-Type': 'application/sdp',
         },
-      );
-      if (!answer.ok) throw new Error('The voice assistant could not connect. Please try again.');
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!answer.ok) {
+        const detail = await answer.text().catch(() => '');
+        console.error(`Voice call refused (HTTP ${answer.status}): ${detail.slice(0, 300)}`);
+        throw new Error(
+          isOwnerDevice()
+            ? `OpenAI refused the call (HTTP ${answer.status}): ${readOpenAiMessage(detail)}`
+            : 'The voice assistant could not connect. Please try again.',
+        );
+      }
       await peer.setRemoteDescription({ type: 'answer', sdp: await answer.text() });
 
       setSecondsLeft(session.maxCallSeconds);
