@@ -309,6 +309,34 @@
 }
 
 /*
+ * Menu tiles: a studio spotlight lifts each photo off the dark section,
+ * and a fine light border keeps every card's edge visible.
+ */
+.range-tile {
+  box-shadow:
+    0 0 0 1px rgb(255 243 230 / 0.14),
+    0 24px 50px -18px rgb(0 0 0 / 0.8);
+  transition: box-shadow 0.7s var(--ease-silk);
+}
+
+.range-tile:hover {
+  box-shadow:
+    0 0 0 1px rgb(255 217 119 / 0.45),
+    0 30px 60px -18px rgb(0 0 0 / 0.85);
+}
+
+.range-tile__glow {
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: radial-gradient(
+    75% 65% at 50% 38%,
+    rgb(150 10 22 / 0.85),
+    rgb(70 4 10 / 0.55) 55%,
+    rgb(40 2 6 / 0.35)
+  );
+}
+
+/*
  * Intro: the parfait fills inside a gold ring, the name rises, then the
  * camera dives into the cup while the page opens from the middle.
  */
