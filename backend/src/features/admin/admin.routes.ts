@@ -16,6 +16,7 @@ import {
   updateOrderStatus,
   updateSettings,
 } from './admin.controller.js';
+import { startVoiceCallSession } from '../voice-call/voice-call.service.js';
 
 export const adminRouter = Router();
 
@@ -41,3 +42,8 @@ adminRouter.patch('/orders/:id/status', updateOrderStatus);
 adminRouter.post('/orders/:id/resend-alert', resendAlert);
 adminRouter.get('/settings', showSettings);
 adminRouter.put('/settings', updateSettings);
+
+// The owner's own test calls: no hourly or daily cap, and the real reason on failure.
+adminRouter.post('/voice-call/session', async (_request, response) => {
+  response.status(201).json(await startVoiceCallSession({ isOwner: true }));
+});

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-import { apiRequest } from '@/lib/api/http';
+import { ApiError, apiRequest } from '@/lib/api/http';
+import { isOwnerDevice, markOwnerDevice } from '@/lib/utils/owner-device';
 
 const statusSchema = z.enum(['received', 'confirmed', 'baking', 'ready', 'delivered', 'cancelled']);
 export type OrderStatus = z.infer<typeof statusSchema>;
@@ -93,14 +94,29 @@ export const uploadVoiceNote = (audio: Blob, durationSeconds: number) =>
     timeoutMs: 45_000,
   });
 
-export const startVoiceCallSession = () =>
-  apiRequest(
-    '/api/voice-call/session',
-    z.object({
-      clientSecret: z.string(),
-      expiresAt: z.number(),
-      model: z.string(),
-      maxCallSeconds: z.number(),
-    }),
-    { method: 'POST' },
-  );
+const voiceSessionSchema = z.object({
+  clientSecret: z.string(),
+  expiresAt: z.number(),
+  model: z.string(),
+  maxCallSeconds: z.number(),
+});
+
+/**
+ * Customers use the public route. On the owner's own browser the call goes
+ * through the signed-in route instead, which has no limits and explains any
+ * failure; if that session has expired, it falls back to the public route.
+ */
+export async function startVoiceCallSession() {
+  if (isOwnerDevice()) {
+    try {
+      return await apiRequest('/api/admin/voice-call/session', voiceSessionSchema, {
+        method: 'POST',
+        via: 'admin',
+      });
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 401)) throw error;
+      markOwnerDevice(false);
+    }
+  }
+  return apiRequest('/api/voice-call/session', voiceSessionSchema, { method: 'POST' });
+}

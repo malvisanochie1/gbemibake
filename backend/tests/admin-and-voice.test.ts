@@ -1,7 +1,8 @@
 import request from 'supertest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { env } from '../src/config/env.js';
+import { describeOpenAiFailure } from '../src/features/voice-call/voice-call.service.js';
 import {
   ADMIN_PASSWORD,
   app,
@@ -212,6 +213,67 @@ describe('voice call and housekeeping', () => {
     const response = await request(app).post('/api/voice-call/session').set('Origin', SITE_ORIGIN);
     expect(response.status).toBe(503);
     expect(response.body.error.code).toBe('voice_call_off');
+  });
+
+  describe('with an OpenAI key', () => {
+    const realKey = env.OPENAI_API_KEY;
+    beforeEach(() => {
+      env.OPENAI_API_KEY = 'sk-test-key';
+    });
+    afterEach(() => {
+      env.OPENAI_API_KEY = realKey;
+      vi.restoreAllMocks();
+    });
+
+    const openAiRefuses = () =>
+      vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(
+          new Response(JSON.stringify({ error: { code: 'insufficient_quota' } }), { status: 429 }),
+        );
+
+    it('never counts failed starts against a customer', async () => {
+      openAiRefuses();
+      for (let attempt = 0; attempt < 12; attempt += 1) {
+        const response = await request(app)
+          .post('/api/voice-call/session')
+          .set('Origin', SITE_ORIGIN);
+        expect(response.body.error.code).toBe('voice_call_failed');
+        expect(response.body.error.message).not.toContain('OpenAI');
+      }
+    });
+
+    it('lets the owner test without limits and shows the real reason', async () => {
+      openAiRefuses();
+      const anonymous = await request(app)
+        .post('/api/admin/voice-call/session')
+        .set('Origin', SITE_ORIGIN);
+      expect(anonymous.status).toBe(401);
+
+      const agent = await signInAdmin();
+      const owner = await agent.post('/api/admin/voice-call/session').set('Origin', SITE_ORIGIN);
+      expect(owner.status).toBe(503);
+      expect(owner.body.error.message).toContain('no credit');
+    });
+
+    it('mints a session for the owner past the customer limits', async () => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(
+        async () =>
+          new Response(JSON.stringify({ value: 'ek_test', expires_at: 1 }), { status: 200 }),
+      );
+      const agent = await signInAdmin();
+      for (let call = 0; call < 10; call += 1) {
+        const owner = await agent.post('/api/admin/voice-call/session').set('Origin', SITE_ORIGIN);
+        expect(owner.status).toBe(201);
+        expect(owner.body.clientSecret).toBe('ek_test');
+      }
+    });
+  });
+
+  it('explains OpenAI refusals in plain words', () => {
+    expect(describeOpenAiFailure(401, null)).toContain('rejected the API key');
+    expect(describeOpenAiFailure(403, null)).toContain('Realtime');
+    expect(describeOpenAiFailure(null, null)).toContain('could not be reached');
   });
 
   it('runs cleanup only for the scheduler', async () => {

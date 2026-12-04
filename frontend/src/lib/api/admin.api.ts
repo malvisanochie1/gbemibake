@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-import { apiRequest } from '@/lib/api/http';
+import { ApiError, apiRequest } from '@/lib/api/http';
+import { markOwnerDevice } from '@/lib/utils/owner-device';
 
 const statusSchema = z.enum(['received', 'confirmed', 'baking', 'ready', 'delivered', 'cancelled']);
 
@@ -69,13 +70,24 @@ const sessionSchema = z.object({
 
 const admin = { via: 'admin' as const };
 
-export const fetchAdminSession = () => apiRequest('/api/admin/session', sessionSchema, admin);
+export const fetchAdminSession = async () => {
+  try {
+    const session = await apiRequest('/api/admin/session', sessionSchema, admin);
+    markOwnerDevice(true);
+    return session;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) markOwnerDevice(false);
+    throw error;
+  }
+};
 
 export const signIn = (password: string) =>
   apiRequest('/api/admin/session', sessionSchema, { ...admin, method: 'POST', body: { password } });
 
-export const signOut = () =>
-  apiRequest('/api/admin/session', sessionSchema, { ...admin, method: 'DELETE' });
+export const signOut = () => {
+  markOwnerDevice(false);
+  return apiRequest('/api/admin/session', sessionSchema, { ...admin, method: 'DELETE' });
+};
 
 export interface OrderQuery {
   status?: string;

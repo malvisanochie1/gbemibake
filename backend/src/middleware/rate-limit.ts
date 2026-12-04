@@ -44,6 +44,11 @@ export async function consumeRateLimit(
   return { allowed: hits <= limit, retryAfterSeconds };
 }
 
+/** Gives back one hit, for attempts that failed through no fault of the visitor. */
+export async function refundRateLimit(key: string): Promise<void> {
+  await db.execute(sql`UPDATE rate_limits SET hits = GREATEST(hits - 1, 0) WHERE key = ${key}`);
+}
+
 export function rateLimitKey(request: Request, ruleName: string): string {
   return `${ruleName}:${fingerprint(clientIp(request))}`;
 }
