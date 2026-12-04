@@ -10,6 +10,7 @@ voiceCallRouter.post('/voice-call/session', requireTrustedOrigin, async (request
   response.setHeader('Cache-Control', 'no-store');
   const session = await startVoiceCallSession({
     visitorKey: rateLimitKey(request, 'voice-call'),
+    useFallbackVoice: request.query.voice === 'fallback',
   });
   response.status(201).json(session);
 });

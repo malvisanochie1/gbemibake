@@ -5,54 +5,79 @@ import { getAvailability } from '../orders/availability.service.js';
 import { isPromoActive } from '../orders/order-pricing.js';
 import { ASSISTANT_TOOLS, buildAssistantInstructions } from './assistant-instructions.js';
 
-const CLIENT_SECRETS_URL = 'https://api.openai.com/v1/realtime/client_secrets';
-
-export function isVoiceCallEnabled(): boolean {
-  return Boolean(env.OPENAI_API_KEY) && env.VOICE_CALL_DAILY_LIMIT > 0;
-}
-
+const AUTH_TOKENS_URL = 'https://generativelanguage.googleapis.com/v1beta/auth_tokens';
 const VISITOR_CALLS_PER_HOUR = 8;
 const DAILY_CAP_KEY = 'voice-call:all';
+/** A token must open its call within this window, or it expires unused. */
+const CONNECT_WINDOW_MS = 60_000;
+
+export function isVoiceCallEnabled(): boolean {
+  return Boolean(env.GEMINI_API_KEY) && env.VOICE_CALL_DAILY_LIMIT > 0;
+}
 
 interface StartOptions {
   /** Rate-limit key for a customer. Left out for the signed-in owner. */
   visitorKey?: string;
   isOwner?: boolean;
+  /** Retry with the plain backup voice after the main voice failed to start. */
+  useFallbackVoice?: boolean;
   now?: Date;
 }
 
-/** Turns an OpenAI refusal into a plain reason the owner can act on. */
-export function describeOpenAiFailure(status: number | null, body: unknown): string {
-  const error = (body as { error?: { code?: string; type?: string; message?: string } } | null)
-    ?.error;
-  const code = error?.code ?? error?.type ?? '';
-  if (status === null) return 'OpenAI could not be reached from the server.';
-  if (status === 401) return 'OpenAI rejected the API key. Check OPENAI_API_KEY in Vercel.';
-  if (code === 'insufficient_quota') {
-    return 'The OpenAI account has no credit. Add credit under Billing on platform.openai.com.';
+/**
+ * The whole Live session setup: model, voice, instructions and the order
+ * tools. It is locked into the token, so the browser cannot change the
+ * assistant's instructions or use the token for anything else.
+ */
+export function buildLiveSetup(instructions: string, voice: string) {
+  return {
+    model: `models/${env.GEMINI_LIVE_MODEL}`,
+    generationConfig: {
+      responseModalities: ['AUDIO'],
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
+    },
+    systemInstruction: { parts: [{ text: instructions }] },
+    tools: [
+      {
+        functionDeclarations: ASSISTANT_TOOLS.map((tool) => ({ ...tool, behavior: 'BLOCKING' })),
+      },
+    ],
+    realtimeInputConfig: {
+      automaticActivityDetection: { silenceDurationMs: 900, prefixPaddingMs: 300 },
+    },
+  };
+}
+
+/** Turns a Gemini refusal into a plain reason the owner can act on. */
+export function describeGeminiFailure(status: number | null, body: unknown): string {
+  const error = (body as { error?: { status?: string; message?: string } } | null)?.error;
+  const message = error?.message ?? '';
+  if (status === null) return 'Google Gemini could not be reached from the server.';
+  if (/api key/i.test(message) || status === 401) {
+    return 'Google rejected the Gemini API key. Check GEMINI_API_KEY in Vercel.';
   }
   if (status === 403) {
-    return 'The OpenAI key is not allowed to use Realtime. Give the key Realtime (Write) access.';
+    return 'This Gemini API key is not allowed to use the Live API. Check the key in Google AI Studio.';
   }
-  if (status === 429) return 'OpenAI is rate limiting this account. Try again in a minute.';
-  if (code === 'model_not_found' || status === 404) {
-    return `This OpenAI account cannot use the ${env.OPENAI_REALTIME_MODEL} model.`;
+  if (status === 429 || error?.status === 'RESOURCE_EXHAUSTED') {
+    return 'The Gemini quota is used up for now. It resets automatically; try again later.';
   }
-  return `OpenAI refused the call (HTTP ${status}${error?.message ? `: ${error.message.slice(0, 160)}` : ''}).`;
+  return `Google refused the call (HTTP ${status}${message ? `: ${message.slice(0, 160)}` : ''}).`;
 }
 
 /**
- * Mints a short-lived key so the browser can talk to OpenAI directly. Our
- * real API key never leaves the server. Customers have an hourly and a daily
- * cap; the signed-in owner has none, so the assistant can be tested freely.
- * Attempts that fail on OpenAI's side are given back to the caps.
+ * Mints a single-use Gemini Live token so the browser can talk to Google
+ * directly. Our real API key never leaves the server. Customers have an
+ * hourly and a daily cap; the signed-in owner has none, so the assistant can
+ * be tested freely. Attempts that fail on Google's side are given back.
  */
 export async function startVoiceCallSession({
   visitorKey,
   isOwner = false,
+  useFallbackVoice = false,
   now = new Date(),
 }: StartOptions = {}) {
-  if (!env.OPENAI_API_KEY || !isVoiceCallEnabled()) {
+  if (!env.GEMINI_API_KEY || !isVoiceCallEnabled()) {
     throw new HttpError(503, 'voice_call_off', 'The voice assistant is not available right now.');
   }
 
@@ -82,37 +107,26 @@ export async function startVoiceCallSession({
   }
 
   const availability = await getAvailability(now);
-  const response = await fetch(CLIENT_SECRETS_URL, {
+  const voice = useFallbackVoice ? env.GEMINI_LIVE_FALLBACK_VOICE : env.GEMINI_LIVE_VOICE;
+  const setup = buildLiveSetup(buildAssistantInstructions(availability, isPromoActive(now)), voice);
+
+  const response = await fetch(AUTH_TOKENS_URL, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${env.OPENAI_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
+    headers: { 'x-goog-api-key': env.GEMINI_API_KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      expires_after: { anchor: 'created_at', seconds: 120 },
-      session: {
-        type: 'realtime',
-        model: env.OPENAI_REALTIME_MODEL,
-        instructions: buildAssistantInstructions(availability, isPromoActive(now)),
-        tools: ASSISTANT_TOOLS,
-        tool_choice: 'auto',
-        max_output_tokens: 600,
-        audio: {
-          input: {
-            noise_reduction: { type: 'near_field' },
-            transcription: { model: 'gpt-4o-mini-transcribe', language: 'en' },
-            turn_detection: { type: 'semantic_vad', eagerness: 'low' },
-          },
-          output: { voice: env.OPENAI_REALTIME_VOICE },
-        },
-      },
+      uses: 1,
+      expireTime: new Date(now.getTime() + (env.VOICE_CALL_MAX_SECONDS + 120) * 1000).toISOString(),
+      newSessionExpireTime: new Date(now.getTime() + CONNECT_WINDOW_MS).toISOString(),
+      bidiGenerateContentSetup: setup,
     }),
     signal: AbortSignal.timeout(10_000),
   }).catch(() => null);
 
-  if (!response?.ok) {
-    const body: unknown = response ? await response.json().catch(() => null) : null;
-    const reason = describeOpenAiFailure(response?.status ?? null, body);
+  const body: unknown = response ? await response.json().catch(() => null) : null;
+  const token = (body as { name?: string } | null)?.name;
+
+  if (!response?.ok || !token) {
+    const reason = describeGeminiFailure(response?.status ?? null, body);
     console.error(`Voice session could not start: ${reason}`);
     await Promise.all(counted.map((key) => refundRateLimit(key)));
     throw new HttpError(
@@ -122,11 +136,10 @@ export async function startVoiceCallSession({
     );
   }
 
-  const secret = (await response.json()) as { value: string; expires_at: number };
   return {
-    clientSecret: secret.value,
-    expiresAt: secret.expires_at,
-    model: env.OPENAI_REALTIME_MODEL,
+    token,
+    setup,
+    voice,
     maxCallSeconds: env.VOICE_CALL_MAX_SECONDS,
   };
 }

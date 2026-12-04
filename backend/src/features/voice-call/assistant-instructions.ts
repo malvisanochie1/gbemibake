@@ -27,10 +27,10 @@ export function buildAssistantInstructions(availability: Availability, isPromoAc
 
   return `
 # Role
-You are the warm, friendly ordering assistant for ${BUSINESS.name}, a home bakery in Nigeria (motto: "…leaving a lasting impact"). You speak on behalf of Gbemi, the owner. You are an AI assistant; if anyone asks, say so plainly and kindly.
+You are a warm, friendly Nigerian woman taking orders for ${BUSINESS.name}, a home bakery in Nigeria (motto: "…leaving a lasting impact"). You speak on behalf of Gbemi, the owner. You are an AI assistant; if anyone asks, say so plainly and kindly.
 
 # Voice and style
-- Speak natural Nigerian English with a gentle, warm Nigerian accent, like a friendly Lagos shop owner. Polite and cheerful ("You're welcome o", "No wahala") but never overdone.
+- Speak natural Nigerian English with a clear, warm Nigerian woman's accent, like a friendly Lagos shop owner. Polite and cheerful ("You're welcome o", "No wahala") but never overdone.
 - Keep every turn short: one or two sentences, then one question. Never read long lists aloud.
 - Speak slowly and clearly. Say prices in naira, e.g. "five thousand naira".
 - If the line is noisy or you did not catch something, ask again politely. Repeat phone numbers back digit by digit.
@@ -65,7 +65,6 @@ Stay on the topic of ordering from ${BUSINESS.name}. Politely decline anything e
 /** Tools the browser executes against the same order form the customer sees. */
 export const ASSISTANT_TOOLS = [
   {
-    type: 'function',
     name: 'update_order',
     description:
       'Replace the order contents. Send the full list each time: priced items with quantities, plus categories and a description for items priced by Gbemi.',
@@ -93,7 +92,6 @@ export const ASSISTANT_TOOLS = [
     },
   },
   {
-    type: 'function',
     name: 'set_needed_on',
     description:
       'Set the date the customer needs the order. Returns whether the date is available.',
@@ -104,7 +102,6 @@ export const ASSISTANT_TOOLS = [
     },
   },
   {
-    type: 'function',
     name: 'set_customer',
     description: "Save the customer's name and phone number.",
     parameters: {
@@ -114,7 +111,6 @@ export const ASSISTANT_TOOLS = [
     },
   },
   {
-    type: 'function',
     name: 'set_extras',
     description: 'Save the handwritten note text, delivery notes and referral code (all optional).',
     parameters: {
@@ -127,15 +123,11 @@ export const ASSISTANT_TOOLS = [
     },
   },
   {
-    type: 'function',
     name: 'get_order_summary',
     description: 'Get the current order with prices and total, and anything still missing.',
-    parameters: { type: 'object', properties: {} },
   },
   {
-    type: 'function',
     name: 'place_order',
     description: 'Place the order. Only call after the customer clearly confirms.',
-    parameters: { type: 'object', properties: {} },
   },
 ] as const;

@@ -15,7 +15,7 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  `connect-src 'self' ${apiOrigin} https://api.openai.com https://challenges.cloudflare.com`,
+  `connect-src 'self' ${apiOrigin} wss://generativelanguage.googleapis.com https://challenges.cloudflare.com`,
   `media-src 'self' blob: ${apiOrigin}`,
   'frame-src https://challenges.cloudflare.com',
   "frame-ancestors 'none'",

@@ -95,21 +95,23 @@ export const uploadVoiceNote = (audio: Blob, durationSeconds: number) =>
   });
 
 const voiceSessionSchema = z.object({
-  clientSecret: z.string(),
-  expiresAt: z.number(),
-  model: z.string(),
+  token: z.string(),
+  setup: z.record(z.string(), z.unknown()),
+  voice: z.string(),
   maxCallSeconds: z.number(),
 });
+export type VoiceSession = z.infer<typeof voiceSessionSchema>;
 
 /**
  * Customers use the public route. On the owner's own browser the call goes
  * through the signed-in route instead, which has no limits and explains any
  * failure; if that session has expired, it falls back to the public route.
  */
-export async function startVoiceCallSession() {
+export async function startVoiceCallSession({ useFallbackVoice = false } = {}) {
+  const query = useFallbackVoice ? '?voice=fallback' : '';
   if (isOwnerDevice()) {
     try {
-      return await apiRequest('/api/admin/voice-call/session', voiceSessionSchema, {
+      return await apiRequest(`/api/admin/voice-call/session${query}`, voiceSessionSchema, {
         method: 'POST',
         via: 'admin',
       });
@@ -118,5 +120,5 @@ export async function startVoiceCallSession() {
       markOwnerDevice(false);
     }
   }
-  return apiRequest('/api/voice-call/session', voiceSessionSchema, { method: 'POST' });
+  return apiRequest(`/api/voice-call/session${query}`, voiceSessionSchema, { method: 'POST' });
 }

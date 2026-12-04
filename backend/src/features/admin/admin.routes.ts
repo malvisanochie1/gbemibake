@@ -44,6 +44,11 @@ adminRouter.get('/settings', showSettings);
 adminRouter.put('/settings', updateSettings);
 
 // The owner's own test calls: no hourly or daily cap, and the real reason on failure.
-adminRouter.post('/voice-call/session', async (_request, response) => {
-  response.status(201).json(await startVoiceCallSession({ isOwner: true }));
+adminRouter.post('/voice-call/session', async (request, response) => {
+  response.status(201).json(
+    await startVoiceCallSession({
+      isOwner: true,
+      useFallbackVoice: request.query.voice === 'fallback',
+    }),
+  );
 });

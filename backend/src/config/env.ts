@@ -36,9 +36,10 @@ const envSchema = z.object({
 
   TURNSTILE_SECRET_KEY: optionalText,
 
-  OPENAI_API_KEY: optionalText,
-  OPENAI_REALTIME_MODEL: z.string().default('gpt-realtime-mini'),
-  OPENAI_REALTIME_VOICE: z.string().default('marin'),
+  GEMINI_API_KEY: optionalText,
+  GEMINI_LIVE_MODEL: z.string().default('gemini-3.8-live'),
+  GEMINI_LIVE_VOICE: z.string().default('Sulafat'),
+  GEMINI_LIVE_FALLBACK_VOICE: z.string().default('Aoede'),
   VOICE_CALL_DAILY_LIMIT: z.coerce.number().int().min(0).default(40),
   VOICE_CALL_MAX_SECONDS: z.coerce.number().int().min(60).max(900).default(300),
 

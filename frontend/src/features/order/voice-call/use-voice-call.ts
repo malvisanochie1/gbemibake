@@ -3,46 +3,69 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiError } from '@/lib/api/http';
-import { startVoiceCallSession } from '@/lib/api/orders.api';
+import { startVoiceCallSession, type VoiceSession } from '@/lib/api/orders.api';
 import { isOwnerDevice } from '@/lib/utils/owner-device';
-
-/** Pulls the human-readable message out of an OpenAI error reply. */
-function readOpenAiMessage(body: string): string {
-  try {
-    const parsed = JSON.parse(body) as { error?: { message?: string } };
-    if (parsed.error?.message) return parsed.error.message.slice(0, 200);
-  } catch {
-    // Not JSON; fall through to the raw text.
-  }
-  return body.slice(0, 200) || 'no details';
-}
 
 export type CallState = 'idle' | 'connecting' | 'listening' | 'speaking' | 'ended' | 'error';
 
 export type ToolHandler = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 
-const REALTIME_CALLS_URL = 'https://api.openai.com/v1/realtime/calls';
+const LIVE_URL =
+  'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained';
+const PLAYBACK_RATE = 24_000;
+const GREETING_CUE = '(The customer has just joined the call. Greet them now.)';
 
-interface RealtimeEvent {
-  type: string;
-  name?: string;
-  call_id?: string;
-  arguments?: string;
+interface FunctionCall {
+  id: string;
+  name: string;
+  args?: Record<string, unknown>;
 }
 
+interface LiveMessage {
+  setupComplete?: unknown;
+  toolCall?: { functionCalls?: FunctionCall[] };
+  serverContent?: {
+    modelTurn?: { parts?: { inlineData?: { data?: string } }[] };
+    interrupted?: boolean;
+  };
+  goAway?: unknown;
+}
+
+/** Thrown when Google closes the line before the call is set up. */
+class SetupError extends Error {}
+
+const toBase64 = (buffer: ArrayBuffer) => {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  for (let index = 0; index < bytes.length; index += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  }
+  return btoa(binary);
+};
+
+const pcmToFloat = (base64: string) => {
+  const binary = atob(base64);
+  const samples = new Int16Array(binary.length / 2);
+  for (let index = 0; index < samples.length; index += 1) {
+    samples[index] = binary.charCodeAt(index * 2) | (binary.charCodeAt(index * 2 + 1) << 8);
+  }
+  return Float32Array.from(samples, (sample) => sample / 32768);
+};
+
 /**
- * A live voice conversation with the ordering assistant over WebRTC. The
- * browser speaks to OpenAI directly with a two-minute key from our server;
- * tool calls are answered by onTool, which edits the visible order.
+ * A live voice conversation with the ordering assistant over Gemini Live.
+ * The browser talks to Google directly with a single-use token from our
+ * server; tool calls are answered by onTool, which edits the visible order.
  */
 export function useVoiceCall(onTool: ToolHandler) {
   const [state, setState] = useState<CallState>('idle');
   const [error, setError] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(0);
-  const peerRef = useRef<RTCPeerConnection | null>(null);
-  const channelRef = useRef<RTCDataChannel | null>(null);
+  const socketRef = useRef<WebSocket | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const micContextRef = useRef<AudioContext | null>(null);
+  const speakerContextRef = useRef<AudioContext | null>(null);
+  const playbackRef = useRef<AudioWorkletNode | null>(null);
   const timerRef = useRef<number | null>(null);
   const onToolRef = useRef(onTool);
 
@@ -53,60 +76,127 @@ export function useVoiceCall(onTool: ToolHandler) {
   const hangUp = useCallback((finalState: CallState = 'ended') => {
     if (timerRef.current) window.clearInterval(timerRef.current);
     timerRef.current = null;
-    channelRef.current?.close();
-    peerRef.current?.close();
+    const socket = socketRef.current;
+    socketRef.current = null;
+    if (socket) {
+      socket.onclose = null;
+      socket.close();
+    }
     streamRef.current?.getTracks().forEach((track) => track.stop());
-    if (audioRef.current) audioRef.current.srcObject = null;
-    channelRef.current = null;
-    peerRef.current = null;
     streamRef.current = null;
+    void micContextRef.current?.close().catch(() => undefined);
+    void speakerContextRef.current?.close().catch(() => undefined);
+    micContextRef.current = null;
+    speakerContextRef.current = null;
+    playbackRef.current = null;
     setState(finalState);
   }, []);
 
   useEffect(() => () => hangUp(), [hangUp]);
 
-  const send = (event: object) => {
-    if (channelRef.current?.readyState === 'open') channelRef.current.send(JSON.stringify(event));
+  const send = (message: object) => {
+    if (socketRef.current?.readyState === WebSocket.OPEN) {
+      socketRef.current.send(JSON.stringify(message));
+    }
   };
 
-  const handleEvent = async (event: RealtimeEvent) => {
-    if (event.type === 'output_audio_buffer.started') setState('speaking');
-    if (
-      event.type === 'output_audio_buffer.stopped' ||
-      event.type === 'input_audio_buffer.speech_started'
-    ) {
-      setState('listening');
-    }
-    if (event.type !== 'response.function_call_arguments.done' || !event.name || !event.call_id)
-      return;
+  const answerTools = async (calls: FunctionCall[]) => {
+    const functionResponses = await Promise.all(
+      calls.map(async (call) => {
+        const result = await onToolRef
+          .current(call.name, call.args ?? {})
+          .catch((toolError: unknown) => ({
+            ok: false,
+            error: toolError instanceof Error ? toolError.message : 'failed',
+          }));
+        return { id: call.id, name: call.name, response: { result } };
+      }),
+    );
+    send({ toolResponse: { functionResponses } });
+  };
 
-    let args: Record<string, unknown> = {};
-    try {
-      args = event.arguments ? (JSON.parse(event.arguments) as Record<string, unknown>) : {};
-    } catch {
-      args = {};
-    }
-    const result = await onToolRef.current(event.name, args).catch((toolError: unknown) => ({
-      ok: false,
-      error: toolError instanceof Error ? toolError.message : 'failed',
-    }));
+  /** Opens the Live socket and resolves once Google confirms the setup. */
+  const connect = (session: VoiceSession) =>
+    new Promise<void>((resolve, reject) => {
+      const socket = new WebSocket(`${LIVE_URL}?access_token=${encodeURIComponent(session.token)}`);
+      socketRef.current = socket;
+      let isReady = false;
 
-    send({
-      type: 'conversation.item.create',
-      item: {
-        type: 'function_call_output',
-        call_id: event.call_id,
-        output: JSON.stringify(result),
-      },
+      socket.onopen = () => send({ setup: session.setup });
+      socket.onerror = () => undefined;
+      socket.onclose = (event) => {
+        if (!isReady) {
+          reject(new SetupError(event.reason || `closed with code ${event.code}`));
+          return;
+        }
+        setError(
+          isOwnerDevice() && event.reason
+            ? `The call ended: ${event.reason}`
+            : 'The call dropped. Check your connection and try again.',
+        );
+        hangUp('error');
+      };
+      socket.onmessage = async (messageEvent) => {
+        const raw =
+          typeof messageEvent.data === 'string'
+            ? messageEvent.data
+            : await (messageEvent.data as Blob).text();
+        let message: LiveMessage;
+        try {
+          message = JSON.parse(raw) as LiveMessage;
+        } catch {
+          return;
+        }
+
+        if (message.setupComplete) {
+          isReady = true;
+          resolve();
+          return;
+        }
+        if (message.toolCall?.functionCalls?.length) {
+          void answerTools(message.toolCall.functionCalls);
+          return;
+        }
+        if (message.serverContent?.interrupted) {
+          playbackRef.current?.port.postMessage('clear');
+        }
+        for (const part of message.serverContent?.modelTurn?.parts ?? []) {
+          if (part.inlineData?.data) {
+            playbackRef.current?.port.postMessage(pcmToFloat(part.inlineData.data));
+          }
+        }
+      };
     });
-    send({ type: 'response.create' });
+
+  const startAudio = async (stream: MediaStream) => {
+    const speaker = new AudioContext({ sampleRate: PLAYBACK_RATE });
+    speakerContextRef.current = speaker;
+    await speaker.audioWorklet.addModule('/voice/playback.worklet.js');
+    const playback = new AudioWorkletNode(speaker, 'speech-playback');
+    playback.port.onmessage = (event) => {
+      setState(event.data === 'playing' ? 'speaking' : 'listening');
+    };
+    playback.connect(speaker.destination);
+    playbackRef.current = playback;
+
+    const microphone = new AudioContext();
+    micContextRef.current = microphone;
+    await microphone.audioWorklet.addModule('/voice/capture.worklet.js');
+    const capture = new AudioWorkletNode(microphone, 'microphone-capture');
+    capture.port.onmessage = (event: MessageEvent<ArrayBuffer>) => {
+      send({
+        realtimeInput: { audio: { data: toBase64(event.data), mimeType: 'audio/pcm;rate=16000' } },
+      });
+    };
+    microphone.createMediaStreamSource(stream).connect(capture);
+    await Promise.all([speaker.resume(), microphone.resume()]);
   };
 
   const start = useCallback(async () => {
     setError('');
     setState('connecting');
     try {
-      if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === 'undefined') {
+      if (!navigator.mediaDevices?.getUserMedia || typeof AudioWorkletNode === 'undefined') {
         throw new Error('Voice calls are not supported in this browser.');
       }
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -114,61 +204,32 @@ export function useVoiceCall(onTool: ToolHandler) {
       });
       streamRef.current = stream;
 
-      const session = await startVoiceCallSession();
-      const peer = new RTCPeerConnection();
-      peerRef.current = peer;
-
-      const audio = new Audio();
-      audio.autoplay = true;
-      audioRef.current = audio;
-      peer.ontrack = (trackEvent) => {
-        audio.srcObject = trackEvent.streams[0] ?? null;
-      };
-      stream.getTracks().forEach((track) => peer.addTrack(track, stream));
-
-      const channel = peer.createDataChannel('oai-events');
-      channelRef.current = channel;
-      channel.onmessage = (message) => {
-        try {
-          void handleEvent(JSON.parse(String(message.data)) as RealtimeEvent);
-        } catch {
-          // Ignore events that are not JSON.
-        }
-      };
-      channel.onopen = () => {
-        setState('listening');
-        // Have the assistant greet first so the customer knows it's working.
-        send({ type: 'response.create' });
-      };
-      peer.onconnectionstatechange = () => {
-        if (peer.connectionState === 'failed' || peer.connectionState === 'disconnected') {
-          setError('The call dropped. Check your connection and try again.');
-          hangUp('error');
-        }
-      };
-
-      const offer = await peer.createOffer();
-      await peer.setLocalDescription(offer);
-      // The model and voice are fixed when the server mints the key.
-      const answer = await fetch(REALTIME_CALLS_URL, {
-        method: 'POST',
-        body: offer.sdp,
-        headers: {
-          Authorization: `Bearer ${session.clientSecret}`,
-          'Content-Type': 'application/sdp',
-        },
-        signal: AbortSignal.timeout(15_000),
-      });
-      if (!answer.ok) {
-        const detail = await answer.text().catch(() => '');
-        console.error(`Voice call refused (HTTP ${answer.status}): ${detail.slice(0, 300)}`);
-        throw new Error(
-          isOwnerDevice()
-            ? `OpenAI refused the call (HTTP ${answer.status}): ${readOpenAiMessage(detail)}`
-            : 'The voice assistant could not connect. Please try again.',
-        );
+      let session = await startVoiceCallSession();
+      try {
+        await connect(session);
+      } catch (setupError) {
+        if (!(setupError instanceof SetupError)) throw setupError;
+        // The chosen voice may not be offered by this model; retry once with the backup.
+        console.error(`Voice setup failed: ${setupError.message}`);
+        session = await startVoiceCallSession({ useFallbackVoice: true });
+        await connect(session).catch((retryError: unknown) => {
+          throw new Error(
+            isOwnerDevice() && retryError instanceof Error
+              ? `Google refused the call: ${retryError.message}`
+              : 'The voice assistant could not connect. Please try again.',
+          );
+        });
       }
-      await peer.setRemoteDescription({ type: 'answer', sdp: await answer.text() });
+
+      await startAudio(stream);
+      setState('listening');
+      // Have the assistant greet first so the customer knows it's working.
+      send({
+        clientContent: {
+          turns: [{ role: 'user', parts: [{ text: GREETING_CUE }] }],
+          turnComplete: true,
+        },
+      });
 
       setSecondsLeft(session.maxCallSeconds);
       timerRef.current = window.setInterval(() => {
@@ -186,13 +247,13 @@ export function useVoiceCall(onTool: ToolHandler) {
           ? startError.message
           : 'The voice assistant could not start.';
       setError(
-        startError instanceof DOMException
+        startError instanceof DOMException && startError.name === 'NotAllowedError'
           ? 'Please allow microphone access to talk to the assistant.'
           : message,
       );
       hangUp('error');
     }
-    // handleEvent and send only use refs, so they are stable.
+    // connect, send and startAudio only use refs, so they are stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hangUp]);
 

@@ -68,7 +68,7 @@ GbemiBakes is the website and ordering service for a home bakery in Nigeria. Cus
 | API | Express 5 on Vercel Functions, Zod validation, Helmet |
 | Database | PostgreSQL (Neon) with Drizzle ORM and migrations |
 | Auth | Argon2id password, signed HTTP-only session cookie |
-| Voice | Groq Whisper (speech to text), OpenAI Realtime over WebRTC (voice assistant) |
+| Voice | Groq Whisper (speech to text), Gemini Live over WebSocket (voice assistant) |
 | Alerts | CallMeBot or WhatsApp Cloud API |
 | Quality | Vitest, Supertest, real Postgres in tests, ESLint, Prettier, GitHub Actions, gitleaks, Dependabot |
 
@@ -146,8 +146,8 @@ Every push to `main` runs CI (format, lint, types, tests, build, dependency audi
 | `SIGNING_SECRET` | Random, 32+ characters | `openssl rand -base64 48` |
 | `CRON_SECRET` | Random; Vercel sends it to the cleanup job | `openssl rand -hex 24` |
 | `GROQ_API_KEY` | Optional: speech to text for voice notes | `gsk_…` |
-| `OPENAI_API_KEY` | Optional: the AI voice assistant | `sk-…` |
-| `OPENAI_REALTIME_VOICE` | Assistant voice | `marin` |
+| `GEMINI_API_KEY` | Optional: the AI voice assistant | from Google AI Studio |
+| `GEMINI_LIVE_VOICE` | Assistant voice (female) | `Sulafat` |
 | `VOICE_CALL_DAILY_LIMIT` | Most assistant calls per day | `40` |
 | `CALLMEBOT_API_KEY` | Optional: WhatsApp alerts via CallMeBot | `123456` |
 | `WHATSAPP_CLOUD_TOKEN`, `WHATSAPP_CLOUD_PHONE_NUMBER_ID` | Optional: official WhatsApp Business API | `EAAG…`, `1234…` |
