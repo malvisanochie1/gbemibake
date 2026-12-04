@@ -1,0 +1,9 @@
+title = "GbemiBakes secret scanning"
+
+[extend]
+useDefault = true
+
+# Fixed, made-up values used only by the automated tests.
+[allowlist]
+description = "Test fixtures"
+paths = ['''backend/tests/test-env\.ts''']
